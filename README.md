@@ -26,17 +26,6 @@ interface DocumentPreview {
 }
 ```
 
-By default the SDK calls `https://preview-api.spritedeck.com`. For local
-development, pass `apiBaseUrl`:
-
-```ts
-const client = createClient({
-  projectId: 'colorful-coffee-x9rh5e',
-  publicToken: 'pubtoken_...',
-  apiBaseUrl: 'http://localhost:4001',
-})
-```
-
 If your runtime does not expose `globalThis.fetch`, pass a compatible `fetch`
 implementation to `createClient`.
 
