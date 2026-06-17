@@ -21,7 +21,7 @@ describe('createClient', () => {
 
     expect(result).toEqual(preview)
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://spritedeck-sdk-api.vercel.app/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18',
+      'https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18',
     )
   })
 

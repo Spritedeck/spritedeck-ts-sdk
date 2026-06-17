@@ -26,7 +26,7 @@ interface DocumentPreview {
 }
 ```
 
-By default the SDK calls `https://spritedeck-sdk-api.vercel.app`. For local
+By default the SDK calls `https://preview-api.spritedeck.com`. For local
 development, pass `apiBaseUrl`:
 
 ```ts
