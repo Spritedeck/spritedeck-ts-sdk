@@ -1,23 +1,50 @@
-# tsdown-starter
+# Spritedeck TypeScript SDK
 
-A starter for creating a TypeScript package.
+Client SDK for fetching Spritedeck document previews.
+
+## Usage
+
+```ts
+import { createClient } from 'spritedeck'
+
+const client = createClient({
+  projectId: 'colorful-coffee-x9rh5e',
+  publicToken: 'pubtoken_...',
+})
+
+const result = await client.fetchDocumentPreview({
+  documentId: 'doc_ewj4vuye4sbegwb',
+})
+```
+
+`result` is typed as `DocumentPreview`:
+
+```ts
+interface DocumentPreview {
+  id: string
+  name: string
+}
+```
+
+By default the SDK calls `https://preview-api.spritedeck.com`. For local
+development, pass `apiBaseUrl`:
+
+```ts
+const client = createClient({
+  projectId: 'colorful-coffee-x9rh5e',
+  publicToken: 'pubtoken_...',
+  apiBaseUrl: 'http://localhost:4001',
+})
+```
+
+If your runtime does not expose `globalThis.fetch`, pass a compatible `fetch`
+implementation to `createClient`.
 
 ## Development
 
-- Install dependencies:
-
 ```bash
 npm install
-```
-
-- Run the unit tests:
-
-```bash
+npm run typecheck
 npm run test
-```
-
-- Build the library:
-
-```bash
 npm run build
 ```
