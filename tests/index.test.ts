@@ -3,7 +3,10 @@ import { createClient, SpritedeckRequestError } from '../src'
 
 describe('createClient', () => {
   test('fetches a document preview using the configured project and token', async () => {
-    const preview = { documentId: 'doc_ewj4vuye4sbegwb', pages: [] }
+    const preview = {
+      id: 'doc_ewj4vuye4sbegwb',
+      name: 'Demo document',
+    }
     const fetchMock = vi.fn(async () => jsonResponse(preview))
     const client = createClient({
       projectId: 'colorful-coffee-x9rh5e',

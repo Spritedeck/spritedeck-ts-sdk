@@ -17,6 +17,15 @@ const result = await client.fetchDocumentPreview({
 })
 ```
 
+`result` is typed as `DocumentPreview`:
+
+```ts
+interface DocumentPreview {
+  id: string
+  name: string
+}
+```
+
 By default the SDK calls `https://spritedeck-sdk-api.vercel.app`. For local
 development, pass `apiBaseUrl`:
 

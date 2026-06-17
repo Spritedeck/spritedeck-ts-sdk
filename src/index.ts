@@ -13,8 +13,13 @@ export interface FetchDocumentPreviewOptions {
   documentId: string
 }
 
+export interface DocumentPreview {
+  id: string
+  name: string
+}
+
 export interface SpritedeckClient {
-  fetchDocumentPreview<TResponse = unknown>(
+  fetchDocumentPreview<TResponse = DocumentPreview>(
     options: FetchDocumentPreviewOptions,
   ): Promise<TResponse>
 }
@@ -48,7 +53,7 @@ export function createClient(options: CreateClientOptions): SpritedeckClient {
   }
 
   return {
-    async fetchDocumentPreview<TResponse = unknown>({
+    async fetchDocumentPreview<TResponse = DocumentPreview>({
       documentId,
     }: FetchDocumentPreviewOptions): Promise<TResponse> {
       const normalizedDocumentId = requireNonEmptyString(
