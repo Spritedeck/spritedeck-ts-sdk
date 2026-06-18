@@ -1,3 +1,7 @@
+import { DocumentPreview, type DocumentPreviewData } from "./models";
+
+export * from "./models";
+
 const DEFAULT_API_BASE_URL = "https://preview-api.spritedeck.com";
 
 export type FetchLike = typeof fetch;
@@ -11,11 +15,6 @@ export interface CreateClientOptions {
 
 export interface FetchDocumentPreviewOptions {
   documentId: string;
-}
-
-export interface DocumentPreview {
-  id: string;
-  name: string;
 }
 
 export interface SpritedeckClient {
@@ -72,7 +71,9 @@ export function createClient(options: CreateClientOptions): SpritedeckClient {
         throw new SpritedeckRequestError(response);
       }
 
-      return (await response.json()) as TResponse;
+      return new DocumentPreview(
+        (await response.json()) as DocumentPreviewData,
+      ) as TResponse;
     },
   };
 }

@@ -1,85 +1,601 @@
-import { describe, expect, test, vi } from 'vitest'
-import { createClient, SpritedeckRequestError } from '../src'
+import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  createClient,
+  DocumentPreview,
+  ObjectPlacement,
+  Rectangle,
+  Room,
+  SpritedeckRequestError,
+  Tile,
+  TileSet,
+} from "../src";
 
-describe('createClient', () => {
-  test('fetches a document preview using the configured project and token', async () => {
+type TestSourceRect = [number, number, number, number];
+
+interface TestLayer {
+  tl?: TestSourceRect;
+  tm?: TestSourceRect;
+  tr?: TestSourceRect;
+  l?: TestSourceRect;
+  m?: TestSourceRect;
+  r?: TestSourceRect;
+  bl?: TestSourceRect;
+  bm?: TestSourceRect;
+  br?: TestSourceRect;
+}
+
+const testTileSetImage = {
+  src: "https://example.com/world-tileset-16px.png",
+} as HTMLImageElement;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("createClient", () => {
+  test("fetches a document preview using the configured project and token", async () => {
     const preview = {
-      id: 'doc_ewj4vuye4sbegwb',
-      name: 'Demo document',
-    }
-    const fetchMock = vi.fn(async () => jsonResponse(preview))
+      id: "doc_ewj4vuye4sbegwb",
+      name: "Demo document",
+    };
+    const fetchMock = vi.fn(async () => jsonResponse(preview));
     const client = createClient({
-      projectId: 'colorful-coffee-x9rh5e',
-      publicToken:
-        'pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18',
+      projectId: "colorful-coffee-x9rh5e",
+      publicToken: "pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18",
       fetch: fetchMock,
-    })
+    });
 
     const result = await client.fetchDocumentPreview({
-      documentId: 'doc_ewj4vuye4sbegwb',
-    })
+      documentId: "doc_ewj4vuye4sbegwb",
+    });
 
-    expect(result).toEqual(preview)
+    expect(result).toBeInstanceOf(DocumentPreview);
+    expect(result).toMatchObject(preview);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18',
-    )
-  })
+      "https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18",
+    );
+  });
 
-  test('supports an alternate API base URL', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ ok: true }))
+  test("hydrates document and room children into model instances", async () => {
+    const preview = {
+      id: "doc_y1tu8sahjma6e88",
+      name: "New Document",
+      tileSets: {
+        "1": "https://example.com/world-tileset-16px.png",
+      },
+      tiles: {
+        tile_ezrr9kcs8i4nphv: {
+          tileSet: "1",
+          patternType: "NineSlice",
+        },
+      },
+      markers: [],
+      children: [
+        {
+          id: "room_xv7x1c19ogiwimm",
+          type: "Room",
+          name: "New Room",
+          x: 0,
+          y: 0,
+          w: 480,
+          h: 240,
+          children: [
+            {
+              id: "rect_ibtoef7i09c4q96",
+              type: "Rectangle",
+              x: 384,
+              y: 80,
+              w: 96,
+              h: 160,
+              tile: "tile_ezrr9kcs8i4nphv",
+            },
+            {
+              id: "object_cua17u5ihexeova",
+              type: "Object",
+              x: 128,
+              y: 64,
+            },
+          ],
+        },
+      ],
+    } as const;
+    const fetchMock = vi.fn(async () => jsonResponse(preview));
     const client = createClient({
-      projectId: 'project id',
-      publicToken: 'public token',
-      apiBaseUrl: 'http://localhost:4001',
+      projectId: "project",
+      publicToken: "token",
       fetch: fetchMock,
-    })
+    });
 
-    await client.fetchDocumentPreview({ documentId: 'document/id' })
+    const result = await client.fetchDocumentPreview({
+      documentId: "doc_y1tu8sahjma6e88",
+    });
+    const room = result.children[0];
+
+    expect(result).toBeInstanceOf(DocumentPreview);
+    expect(result.tileSets["1"]).toBeInstanceOf(TileSet);
+    expect(result.tileSets["1"]).toMatchObject({
+      id: "1",
+      url: "https://example.com/world-tileset-16px.png",
+    });
+    expect(result.tiles.tile_ezrr9kcs8i4nphv).toBeInstanceOf(Tile);
+    expect(result.tiles.tile_ezrr9kcs8i4nphv).toMatchObject({
+      id: "tile_ezrr9kcs8i4nphv",
+      patternType: "NineSlice",
+    });
+    expect(result.tiles.tile_ezrr9kcs8i4nphv.tileSet).toBe(
+      result.tileSets["1"],
+    );
+    expect(result.tiles.tile_ezrr9kcs8i4nphv.tileSet?.id).toBe("1");
+
+    expect(room).toBeInstanceOf(Room);
+    if (!(room instanceof Room)) {
+      throw new Error("Expected room child to be a Room instance.");
+    }
+    expect(room).toMatchObject({
+      id: "room_xv7x1c19ogiwimm",
+      name: "New Room",
+      x: 0,
+      y: 0,
+      width: 480,
+      height: 240,
+    });
+
+    const rectangle = room.children[0];
+    expect(rectangle).toBeInstanceOf(Rectangle);
+    expect(rectangle).toMatchObject({
+      id: "rect_ibtoef7i09c4q96",
+      x: 384,
+      y: 80,
+      width: 96,
+      height: 160,
+    });
+    expect(rectangle).toBeInstanceOf(Rectangle);
+    if (!(rectangle instanceof Rectangle)) {
+      throw new Error("Expected room child to be a Rectangle instance.");
+    }
+    expect(rectangle.tile).toBe(result.tiles.tile_ezrr9kcs8i4nphv);
+    expect(rectangle.tile?.id).toBe("tile_ezrr9kcs8i4nphv");
+
+    const objectPlacement = room.children[1];
+    expect(objectPlacement).toBeInstanceOf(ObjectPlacement);
+    expect(objectPlacement).toMatchObject({
+      id: "object_cua17u5ihexeova",
+      x: 128,
+      y: 64,
+    });
+  });
+
+  test("supports an alternate API base URL", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
+    const client = createClient({
+      projectId: "project id",
+      publicToken: "public token",
+      apiBaseUrl: "http://localhost:4001",
+      fetch: fetchMock,
+    });
+
+    await client.fetchDocumentPreview({ documentId: "document/id" });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:4001/document-preview/project%20id/document%2Fid?publicToken=public+token',
-    )
-  })
+      "http://localhost:4001/document-preview/project%20id/document%2Fid?publicToken=public+token",
+    );
+  });
 
-  test('throws a typed request error when the API responds with an error', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }))
+  test("throws a typed request error when the API responds with an error", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
     const client = createClient({
-      projectId: 'project',
-      publicToken: 'token',
+      projectId: "project",
+      publicToken: "token",
       fetch: fetchMock,
-    })
+    });
 
     await expect(
-      client.fetchDocumentPreview({ documentId: 'missing-document' }),
+      client.fetchDocumentPreview({ documentId: "missing-document" }),
     ).rejects.toMatchObject({
-      name: 'SpritedeckRequestError',
+      name: "SpritedeckRequestError",
       status: 404,
-    })
+    });
 
     await expect(
-      client.fetchDocumentPreview({ documentId: 'missing-document' }),
-    ).rejects.toBeInstanceOf(SpritedeckRequestError)
-  })
+      client.fetchDocumentPreview({ documentId: "missing-document" }),
+    ).rejects.toBeInstanceOf(SpritedeckRequestError);
+  });
 
-  test('requires IDs and tokens to be non-empty strings', async () => {
+  test("requires IDs and tokens to be non-empty strings", async () => {
     expect(() =>
-      createClient({ projectId: '', publicToken: 'token', fetch: vi.fn() }),
-    ).toThrow('`projectId` must be a non-empty string.')
+      createClient({ projectId: "", publicToken: "token", fetch: vi.fn() }),
+    ).toThrow("`projectId` must be a non-empty string.");
 
     const client = createClient({
-      projectId: 'project',
-      publicToken: 'token',
+      projectId: "project",
+      publicToken: "token",
       fetch: vi.fn(),
-    })
+    });
 
     await expect(
-      client.fetchDocumentPreview({ documentId: ' ' }),
-    ).rejects.toThrow('`documentId` must be a non-empty string.')
-  })
-})
+      client.fetchDocumentPreview({ documentId: " " }),
+    ).rejects.toThrow("`documentId` must be a non-empty string.");
+  });
+});
+
+describe("DocumentPreview#loadAssets", () => {
+  test("loads every tile set image and attaches it to the tile set", async () => {
+    const createdImages: FakeImage[] = [];
+    vi.stubGlobal(
+      "Image",
+      class extends FakeImage {
+        constructor() {
+          super();
+          createdImages.push(this);
+        }
+      },
+    );
+    const preview = new DocumentPreview({
+      id: "doc_with_assets",
+      name: "Document with assets",
+      tileSets: {
+        terrain: "https://example.com/terrain.png",
+        props: "https://example.com/props.png",
+      },
+    });
+
+    const loadPromise = preview.loadAssets();
+
+    expect(createdImages.map((image) => image.src)).toEqual([
+      "https://example.com/terrain.png",
+      "https://example.com/props.png",
+    ]);
+
+    createdImages.forEach((image) => image.completeLoad());
+    await loadPromise;
+
+    expect(preview.tileSets.terrain.image).toBe(createdImages[0]);
+    expect(preview.tileSets.props.image).toBe(createdImages[1]);
+  });
+
+  test("rejects when a tile set image fails to load", async () => {
+    const createdImages: FakeImage[] = [];
+    vi.stubGlobal(
+      "Image",
+      class extends FakeImage {
+        constructor() {
+          super();
+          createdImages.push(this);
+        }
+      },
+    );
+    const preview = new DocumentPreview({
+      id: "doc_with_missing_asset",
+      name: "Document with missing asset",
+      tileSets: {
+        missing: "https://example.com/missing.png",
+      },
+    });
+
+    const loadPromise = preview.loadAssets();
+
+    createdImages[0].failLoad();
+    await expect(loadPromise).rejects.toThrow(
+      "Failed to load tile set image: https://example.com/missing.png",
+    );
+  });
+});
+
+describe("Rectangle#getRenderData", () => {
+  test("returns grouped tiled instructions for Stamp tiles", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "Stamp",
+      layer: { m: [0, 0, 16, 16] },
+      rectangle: { x: 384, y: 80, w: 40, h: 32 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction(
+        [0, 0, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [400, 80, 16, 16],
+          [384, 96, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction(
+        [0, 0, 8, 16],
+        [
+          [416, 80, 8, 16],
+          [416, 96, 8, 16],
+        ],
+      ),
+    ]);
+  });
+
+  test("returns grouped tiled destination regions for NineSlice tiles", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "NineSlice",
+      layer: createNineSliceLayer(),
+      rectangle: { x: 384, y: 80, w: 64, h: 48 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction([0, 0, 16, 16], [[384, 80, 16, 16]]),
+      createExpectedInstruction(
+        [16, 0, 16, 16],
+        [
+          [400, 80, 16, 16],
+          [416, 80, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 0, 16, 16], [[432, 80, 16, 16]]),
+      createExpectedInstruction([0, 16, 16, 16], [[384, 96, 16, 16]]),
+      createExpectedInstruction(
+        [16, 16, 16, 16],
+        [
+          [400, 96, 16, 16],
+          [416, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 16, 16, 16], [[432, 96, 16, 16]]),
+      createExpectedInstruction([0, 32, 16, 16], [[384, 112, 16, 16]]),
+      createExpectedInstruction(
+        [16, 32, 16, 16],
+        [
+          [400, 112, 16, 16],
+          [416, 112, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 32, 16, 16], [[432, 112, 16, 16]]),
+    ]);
+  });
+
+  test("returns one group per repeated NineSlice source", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "NineSlice",
+      layer: createNineSliceLayer(),
+      rectangle: { x: 384, y: 80, w: 64, h: 48 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction([0, 0, 16, 16], [[384, 80, 16, 16]]),
+      createExpectedInstruction(
+        [16, 0, 16, 16],
+        [
+          [400, 80, 16, 16],
+          [416, 80, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 0, 16, 16], [[432, 80, 16, 16]]),
+      createExpectedInstruction([0, 16, 16, 16], [[384, 96, 16, 16]]),
+      createExpectedInstruction(
+        [16, 16, 16, 16],
+        [
+          [400, 96, 16, 16],
+          [416, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 16, 16, 16], [[432, 96, 16, 16]]),
+      createExpectedInstruction([0, 32, 16, 16], [[384, 112, 16, 16]]),
+      createExpectedInstruction(
+        [16, 32, 16, 16],
+        [
+          [400, 112, 16, 16],
+          [416, 112, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 32, 16, 16], [[432, 112, 16, 16]]),
+    ]);
+  });
+
+  test("keeps cropped edge tiles in separate groups", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "Stamp",
+      layer: { m: [0, 0, 16, 16] },
+      rectangle: { x: 384, y: 80, w: 40, h: 32 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction(
+        [0, 0, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [400, 80, 16, 16],
+          [384, 96, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction(
+        [0, 0, 8, 16],
+        [
+          [416, 80, 8, 16],
+          [416, 96, 8, 16],
+        ],
+      ),
+    ]);
+  });
+
+  test("returns top, middle, and bottom regions for VerticalThree tiles", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "VerticalThree",
+      layer: {
+        tm: [0, 0, 16, 16],
+        m: [0, 16, 16, 16],
+        bm: [0, 32, 16, 16],
+      },
+      rectangle: { x: 384, y: 80, w: 40, h: 48 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction(
+        [0, 0, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [400, 80, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([0, 0, 8, 16], [[416, 80, 8, 16]]),
+      createExpectedInstruction(
+        [0, 16, 16, 16],
+        [
+          [384, 96, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([0, 16, 8, 16], [[416, 96, 8, 16]]),
+      createExpectedInstruction(
+        [0, 32, 16, 16],
+        [
+          [384, 112, 16, 16],
+          [400, 112, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([0, 32, 8, 16], [[416, 112, 8, 16]]),
+    ]);
+  });
+
+  test("returns left, middle, and right regions for HorizontalThree tiles", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "HorizontalThree",
+      layer: {
+        l: [0, 0, 16, 16],
+        m: [16, 0, 16, 16],
+        r: [32, 0, 16, 16],
+      },
+      rectangle: { x: 384, y: 80, w: 48, h: 40 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction(
+        [0, 0, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [384, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([0, 0, 16, 8], [[384, 112, 16, 8]]),
+      createExpectedInstruction(
+        [16, 0, 16, 16],
+        [
+          [400, 80, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([16, 0, 16, 8], [[400, 112, 16, 8]]),
+      createExpectedInstruction(
+        [32, 0, 16, 16],
+        [
+          [416, 80, 16, 16],
+          [416, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 0, 16, 8], [[416, 112, 16, 8]]),
+    ]);
+  });
+
+  test("returns no instructions when a rectangle has no tile", () => {
+    const rectangle = new Rectangle(
+      {
+        id: "rect_without_tile",
+        type: "Rectangle",
+        x: 384,
+        y: 80,
+        w: 96,
+        h: 160,
+      },
+      { tiles: {} },
+    );
+
+    expect(rectangle.getRenderData()).toEqual([]);
+  });
+});
 
 function jsonResponse(data: unknown): Response {
   return new Response(JSON.stringify(data), {
-    headers: { 'content-type': 'application/json' },
-  })
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function createExpectedInstruction(
+  source: [number, number, number, number],
+  dests: [number, number, number, number][],
+) {
+  return {
+    image: testTileSetImage,
+    imageUrl: "https://example.com/world-tileset-16px.png",
+    source,
+    dests,
+  };
+}
+
+function createTiledRectangle({
+  patternType,
+  layer,
+  rectangle,
+}: {
+  patternType: "NineSlice" | "Stamp" | "VerticalThree" | "HorizontalThree";
+  layer: TestLayer;
+  rectangle: { x: number; y: number; w: number; h: number };
+}): Rectangle {
+  const tileSet = new TileSet(
+    "tile_set_test",
+    "https://example.com/world-tileset-16px.png",
+  );
+  tileSet.image = testTileSetImage;
+
+  const tile = new Tile(
+    "tile_test",
+    {
+      tileSet: "tile_set_test",
+      patternType,
+      frames: [
+        {
+          delayAfter: 200,
+          layers: [layer],
+        },
+      ],
+    },
+    {
+      tile_set_test: tileSet,
+    },
+  );
+
+  return new Rectangle(
+    {
+      id: "rect_test",
+      type: "Rectangle",
+      tile: tile.id,
+      ...rectangle,
+    },
+    { tiles: { [tile.id]: tile } },
+  );
+}
+
+function createNineSliceLayer(): TestLayer {
+  return {
+    tl: [0, 0, 16, 16],
+    tm: [16, 0, 16, 16],
+    tr: [32, 0, 16, 16],
+    l: [0, 16, 16, 16],
+    m: [16, 16, 16, 16],
+    r: [32, 16, 16, 16],
+    bl: [0, 32, 16, 16],
+    bm: [16, 32, 16, 16],
+    br: [32, 32, 16, 16],
+  };
+}
+
+class FakeImage {
+  complete = false;
+  naturalWidth = 0;
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  src = "";
+
+  completeLoad(): void {
+    this.complete = true;
+    this.naturalWidth = 16;
+    this.onload?.();
+  }
+
+  failLoad(): void {
+    this.onerror?.();
+  }
 }
