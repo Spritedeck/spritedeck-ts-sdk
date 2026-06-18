@@ -4,6 +4,7 @@ import type { SourceRect, Tile, TileFrameData } from "./Tile";
 export type DrawRect = [x: number, y: number, width: number, height: number];
 
 export interface DrawInstruction {
+  imageUrl: string;
   source: SourceRect;
   dest: DrawRect;
 }
@@ -39,21 +40,26 @@ export class Rectangle {
   }
 
   getDrawInstructions(): DrawInstruction[] {
-    if (!this.tile || this.tile.frames.length === 0) {
+    if (!this.tile?.tileSet || this.tile.frames.length === 0) {
       return [];
     }
 
     const patternType = this.tile.patternType ?? "Stamp";
+    const imageUrl = this.tile.tileSet.url;
 
     switch (patternType) {
       case "NineSlice":
-        return getNineSliceInstructions(this, this.tile.frames);
+        return getNineSliceInstructions(this, this.tile.frames, imageUrl);
       case "VerticalThree":
-        return getVerticalThreeInstructions(this, this.tile.frames);
+        return getVerticalThreeInstructions(this, this.tile.frames, imageUrl);
       case "HorizontalThree":
-        return getHorizontalThreeInstructions(this, this.tile.frames);
+        return getHorizontalThreeInstructions(this, this.tile.frames, imageUrl);
       case "Stamp":
-        return [createInstruction(this.tile.frames[0], rectToDest(this))];
+        return tileFrameIntoArea(
+          this.tile.frames[0],
+          rectToDest(this),
+          imageUrl,
+        );
     }
   }
 }
@@ -61,6 +67,7 @@ export class Rectangle {
 function getNineSliceInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
+  imageUrl: string,
 ): DrawInstruction[] {
   if (frames.length < 9) {
     return [];
@@ -78,22 +85,59 @@ function getNineSliceInstructions(
   const bottomY = rectangle.y + rectangle.height - bottomHeight;
   const middleY = rectangle.y + topHeight;
 
-  return compactInstructions([
-    createInstruction(tl, [rectangle.x, rectangle.y, leftWidth, topHeight]),
-    createInstruction(tm, [middleX, rectangle.y, middleWidth, topHeight]),
-    createInstruction(tr, [rightX, rectangle.y, rightWidth, topHeight]),
-    createInstruction(l, [rectangle.x, middleY, leftWidth, middleHeight]),
-    createInstruction(m, [middleX, middleY, middleWidth, middleHeight]),
-    createInstruction(r, [rightX, middleY, rightWidth, middleHeight]),
-    createInstruction(bl, [rectangle.x, bottomY, leftWidth, bottomHeight]),
-    createInstruction(bm, [middleX, bottomY, middleWidth, bottomHeight]),
-    createInstruction(br, [rightX, bottomY, rightWidth, bottomHeight]),
-  ]);
+  return [
+    ...tileFrameIntoArea(
+      tl,
+      [rectangle.x, rectangle.y, leftWidth, topHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      tm,
+      [middleX, rectangle.y, middleWidth, topHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      tr,
+      [rightX, rectangle.y, rightWidth, topHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      l,
+      [rectangle.x, middleY, leftWidth, middleHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      m,
+      [middleX, middleY, middleWidth, middleHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      r,
+      [rightX, middleY, rightWidth, middleHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      bl,
+      [rectangle.x, bottomY, leftWidth, bottomHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      bm,
+      [middleX, bottomY, middleWidth, bottomHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      br,
+      [rightX, bottomY, rightWidth, bottomHeight],
+      imageUrl,
+    ),
+  ];
 }
 
 function getVerticalThreeInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
+  imageUrl: string,
 ): DrawInstruction[] {
   const [top, middle, bottom] = getVerticalThreeFrames(frames);
 
@@ -105,26 +149,29 @@ function getVerticalThreeInstructions(
   const middleY = rectangle.y + top.h;
   const bottomY = rectangle.y + rectangle.height - bottom.h;
 
-  return compactInstructions([
-    createInstruction(top, [rectangle.x, rectangle.y, rectangle.width, top.h]),
-    createInstruction(middle, [
-      rectangle.x,
-      middleY,
-      rectangle.width,
-      middleHeight,
-    ]),
-    createInstruction(bottom, [
-      rectangle.x,
-      bottomY,
-      rectangle.width,
-      bottom.h,
-    ]),
-  ]);
+  return [
+    ...tileFrameIntoArea(
+      top,
+      [rectangle.x, rectangle.y, rectangle.width, top.h],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      middle,
+      [rectangle.x, middleY, rectangle.width, middleHeight],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      bottom,
+      [rectangle.x, bottomY, rectangle.width, bottom.h],
+      imageUrl,
+    ),
+  ];
 }
 
 function getHorizontalThreeInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
+  imageUrl: string,
 ): DrawInstruction[] {
   const [left, middle, right] = frames;
 
@@ -136,21 +183,23 @@ function getHorizontalThreeInstructions(
   const middleX = rectangle.x + left.w;
   const rightX = rectangle.x + rectangle.width - right.w;
 
-  return compactInstructions([
-    createInstruction(left, [
-      rectangle.x,
-      rectangle.y,
-      left.w,
-      rectangle.height,
-    ]),
-    createInstruction(middle, [
-      middleX,
-      rectangle.y,
-      middleWidth,
-      rectangle.height,
-    ]),
-    createInstruction(right, [rightX, rectangle.y, right.w, rectangle.height]),
-  ]);
+  return [
+    ...tileFrameIntoArea(
+      left,
+      [rectangle.x, rectangle.y, left.w, rectangle.height],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      middle,
+      [middleX, rectangle.y, middleWidth, rectangle.height],
+      imageUrl,
+    ),
+    ...tileFrameIntoArea(
+      right,
+      [rightX, rectangle.y, right.w, rectangle.height],
+      imageUrl,
+    ),
+  ];
 }
 
 function getVerticalThreeFrames(
@@ -167,22 +216,34 @@ function getVerticalThreeFrames(
   return [frames[0], frames[1], frames[2]];
 }
 
-function createInstruction(
+function tileFrameIntoArea(
   frame: TileFrameData,
-  dest: DrawRect,
-): DrawInstruction {
-  return {
-    source: [frame.x, frame.y, frame.w, frame.h],
-    dest,
-  };
+  area: DrawRect,
+  imageUrl: string,
+): DrawInstruction[] {
+  const instructions: DrawInstruction[] = [];
+  const [areaX, areaY, areaWidth, areaHeight] = area;
+  const endX = areaX + areaWidth;
+  const endY = areaY + areaHeight;
+
+  for (let y = areaY; y < endY; y += frame.h) {
+    for (let x = areaX; x < endX; x += frame.w) {
+      const width = Math.min(frame.w, endX - x);
+      const height = Math.min(frame.h, endY - y);
+
+      if (width > 0 && height > 0) {
+        instructions.push({
+          imageUrl,
+          source: [frame.x, frame.y, width, height],
+          dest: [x, y, width, height],
+        });
+      }
+    }
+  }
+
+  return instructions;
 }
 
 function rectToDest(rectangle: Rectangle): DrawRect {
   return [rectangle.x, rectangle.y, rectangle.width, rectangle.height];
-}
-
-function compactInstructions(
-  instructions: DrawInstruction[],
-): DrawInstruction[] {
-  return instructions.filter(({ dest }) => dest[2] > 0 && dest[3] > 0);
 }

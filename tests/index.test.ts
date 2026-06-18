@@ -197,19 +197,24 @@ describe("createClient", () => {
 });
 
 describe("Rectangle#getDrawInstructions", () => {
-  test("returns a single full-rectangle instruction for Stamp tiles", () => {
+  test("returns tiled instructions for Stamp tiles", () => {
     const rectangle = createTiledRectangle({
       patternType: "Stamp",
       frames: [{ x: 0, y: 0, w: 16, h: 16 }],
-      rectangle: { x: 384, y: 80, w: 96, h: 160 },
+      rectangle: { x: 384, y: 80, w: 40, h: 32 },
     });
 
     expect(rectangle.getDrawInstructions()).toEqual([
-      { source: [0, 0, 16, 16], dest: [384, 80, 96, 160] },
+      createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
+      createExpectedInstruction([0, 0, 16, 16], [400, 80, 16, 16]),
+      createExpectedInstruction([0, 0, 8, 16], [416, 80, 8, 16]),
+      createExpectedInstruction([0, 0, 16, 16], [384, 96, 16, 16]),
+      createExpectedInstruction([0, 0, 16, 16], [400, 96, 16, 16]),
+      createExpectedInstruction([0, 0, 8, 16], [416, 96, 8, 16]),
     ]);
   });
 
-  test("returns nine destination regions for NineSlice tiles", () => {
+  test("returns tiled destination regions for NineSlice tiles", () => {
     const rectangle = createTiledRectangle({
       patternType: "NineSlice",
       frames: [
@@ -223,19 +228,22 @@ describe("Rectangle#getDrawInstructions", () => {
         { x: 16, y: 32, w: 16, h: 16 },
         { x: 32, y: 32, w: 16, h: 16 },
       ],
-      rectangle: { x: 384, y: 80, w: 96, h: 160 },
+      rectangle: { x: 384, y: 80, w: 64, h: 48 },
     });
 
     expect(rectangle.getDrawInstructions()).toEqual([
-      { source: [0, 0, 16, 16], dest: [384, 80, 16, 16] },
-      { source: [16, 0, 16, 16], dest: [400, 80, 64, 16] },
-      { source: [32, 0, 16, 16], dest: [464, 80, 16, 16] },
-      { source: [0, 16, 16, 16], dest: [384, 96, 16, 128] },
-      { source: [16, 16, 16, 16], dest: [400, 96, 64, 128] },
-      { source: [32, 16, 16, 16], dest: [464, 96, 16, 128] },
-      { source: [0, 32, 16, 16], dest: [384, 224, 16, 16] },
-      { source: [16, 32, 16, 16], dest: [400, 224, 64, 16] },
-      { source: [32, 32, 16, 16], dest: [464, 224, 16, 16] },
+      createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
+      createExpectedInstruction([16, 0, 16, 16], [400, 80, 16, 16]),
+      createExpectedInstruction([16, 0, 16, 16], [416, 80, 16, 16]),
+      createExpectedInstruction([32, 0, 16, 16], [432, 80, 16, 16]),
+      createExpectedInstruction([0, 16, 16, 16], [384, 96, 16, 16]),
+      createExpectedInstruction([16, 16, 16, 16], [400, 96, 16, 16]),
+      createExpectedInstruction([16, 16, 16, 16], [416, 96, 16, 16]),
+      createExpectedInstruction([32, 16, 16, 16], [432, 96, 16, 16]),
+      createExpectedInstruction([0, 32, 16, 16], [384, 112, 16, 16]),
+      createExpectedInstruction([16, 32, 16, 16], [400, 112, 16, 16]),
+      createExpectedInstruction([16, 32, 16, 16], [416, 112, 16, 16]),
+      createExpectedInstruction([32, 32, 16, 16], [432, 112, 16, 16]),
     ]);
   });
 
@@ -247,13 +255,19 @@ describe("Rectangle#getDrawInstructions", () => {
         { x: 0, y: 16, w: 16, h: 16 },
         { x: 0, y: 32, w: 16, h: 16 },
       ],
-      rectangle: { x: 384, y: 80, w: 96, h: 160 },
+      rectangle: { x: 384, y: 80, w: 40, h: 48 },
     });
 
     expect(rectangle.getDrawInstructions()).toEqual([
-      { source: [0, 0, 16, 16], dest: [384, 80, 96, 16] },
-      { source: [0, 16, 16, 16], dest: [384, 96, 96, 128] },
-      { source: [0, 32, 16, 16], dest: [384, 224, 96, 16] },
+      createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
+      createExpectedInstruction([0, 0, 16, 16], [400, 80, 16, 16]),
+      createExpectedInstruction([0, 0, 8, 16], [416, 80, 8, 16]),
+      createExpectedInstruction([0, 16, 16, 16], [384, 96, 16, 16]),
+      createExpectedInstruction([0, 16, 16, 16], [400, 96, 16, 16]),
+      createExpectedInstruction([0, 16, 8, 16], [416, 96, 8, 16]),
+      createExpectedInstruction([0, 32, 16, 16], [384, 112, 16, 16]),
+      createExpectedInstruction([0, 32, 16, 16], [400, 112, 16, 16]),
+      createExpectedInstruction([0, 32, 8, 16], [416, 112, 8, 16]),
     ]);
   });
 
@@ -265,13 +279,19 @@ describe("Rectangle#getDrawInstructions", () => {
         { x: 16, y: 0, w: 16, h: 16 },
         { x: 32, y: 0, w: 16, h: 16 },
       ],
-      rectangle: { x: 384, y: 80, w: 96, h: 160 },
+      rectangle: { x: 384, y: 80, w: 48, h: 40 },
     });
 
     expect(rectangle.getDrawInstructions()).toEqual([
-      { source: [0, 0, 16, 16], dest: [384, 80, 16, 160] },
-      { source: [16, 0, 16, 16], dest: [400, 80, 64, 160] },
-      { source: [32, 0, 16, 16], dest: [464, 80, 16, 160] },
+      createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
+      createExpectedInstruction([0, 0, 16, 16], [384, 96, 16, 16]),
+      createExpectedInstruction([0, 0, 16, 8], [384, 112, 16, 8]),
+      createExpectedInstruction([16, 0, 16, 16], [400, 80, 16, 16]),
+      createExpectedInstruction([16, 0, 16, 16], [400, 96, 16, 16]),
+      createExpectedInstruction([16, 0, 16, 8], [400, 112, 16, 8]),
+      createExpectedInstruction([32, 0, 16, 16], [416, 80, 16, 16]),
+      createExpectedInstruction([32, 0, 16, 16], [416, 96, 16, 16]),
+      createExpectedInstruction([32, 0, 16, 8], [416, 112, 16, 8]),
     ]);
   });
 
@@ -298,6 +318,17 @@ function jsonResponse(data: unknown): Response {
   });
 }
 
+function createExpectedInstruction(
+  source: [number, number, number, number],
+  dest: [number, number, number, number],
+) {
+  return {
+    imageUrl: "https://example.com/world-tileset-16px.png",
+    source,
+    dest,
+  };
+}
+
 function createTiledRectangle({
   patternType,
   frames,
@@ -314,7 +345,12 @@ function createTiledRectangle({
       patternType,
       frames,
     },
-    {},
+    {
+      tile_set_test: new TileSet(
+        "tile_set_test",
+        "https://example.com/world-tileset-16px.png",
+      ),
+    },
   );
 
   return new Rectangle(
