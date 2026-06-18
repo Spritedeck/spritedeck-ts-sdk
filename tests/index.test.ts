@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from "vitest";
 import {
   createClient,
   DocumentPreview,
@@ -7,189 +7,323 @@ import {
   Room,
   SpritedeckRequestError,
   Tile,
-} from '../src'
+  TileSet,
+} from "../src";
 
-describe('createClient', () => {
-  test('fetches a document preview using the configured project and token', async () => {
+describe("createClient", () => {
+  test("fetches a document preview using the configured project and token", async () => {
     const preview = {
-      id: 'doc_ewj4vuye4sbegwb',
-      name: 'Demo document',
-    }
-    const fetchMock = vi.fn(async () => jsonResponse(preview))
+      id: "doc_ewj4vuye4sbegwb",
+      name: "Demo document",
+    };
+    const fetchMock = vi.fn(async () => jsonResponse(preview));
     const client = createClient({
-      projectId: 'colorful-coffee-x9rh5e',
-      publicToken:
-        'pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18',
+      projectId: "colorful-coffee-x9rh5e",
+      publicToken: "pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18",
       fetch: fetchMock,
-    })
+    });
 
     const result = await client.fetchDocumentPreview({
-      documentId: 'doc_ewj4vuye4sbegwb',
-    })
+      documentId: "doc_ewj4vuye4sbegwb",
+    });
 
-    expect(result).toBeInstanceOf(DocumentPreview)
-    expect(result).toMatchObject(preview)
+    expect(result).toBeInstanceOf(DocumentPreview);
+    expect(result).toMatchObject(preview);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18',
-    )
-  })
+      "https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18",
+    );
+  });
 
-  test('hydrates document and room children into model instances', async () => {
+  test("hydrates document and room children into model instances", async () => {
     const preview = {
-      id: 'doc_y1tu8sahjma6e88',
-      name: 'New Document',
+      id: "doc_y1tu8sahjma6e88",
+      name: "New Document",
       tileSets: {
-        '1': 'https://example.com/world-tileset-16px.png',
+        "1": "https://example.com/world-tileset-16px.png",
       },
       tiles: {
         tile_ezrr9kcs8i4nphv: {
-          tileSet: '1',
-          patternType: 'NineSlice',
+          tileSet: "1",
+          patternType: "NineSlice",
         },
       },
       markers: [],
       children: [
         {
-          id: 'room_xv7x1c19ogiwimm',
-          type: 'Room',
-          name: 'New Room',
+          id: "room_xv7x1c19ogiwimm",
+          type: "Room",
+          name: "New Room",
           x: 0,
           y: 0,
           w: 480,
           h: 240,
           children: [
             {
-              id: 'rect_ibtoef7i09c4q96',
-              type: 'Rectangle',
+              id: "rect_ibtoef7i09c4q96",
+              type: "Rectangle",
               x: 384,
               y: 80,
               w: 96,
               h: 160,
-              tile: 'tile_ezrr9kcs8i4nphv',
+              tile: "tile_ezrr9kcs8i4nphv",
             },
             {
-              id: 'object_cua17u5ihexeova',
-              type: 'Object',
+              id: "object_cua17u5ihexeova",
+              type: "Object",
               x: 128,
               y: 64,
             },
           ],
         },
       ],
-    } as const
-    const fetchMock = vi.fn(async () => jsonResponse(preview))
+    } as const;
+    const fetchMock = vi.fn(async () => jsonResponse(preview));
     const client = createClient({
-      projectId: 'project',
-      publicToken: 'token',
+      projectId: "project",
+      publicToken: "token",
       fetch: fetchMock,
-    })
+    });
 
     const result = await client.fetchDocumentPreview({
-      documentId: 'doc_y1tu8sahjma6e88',
-    })
-    const room = result.children[0]
+      documentId: "doc_y1tu8sahjma6e88",
+    });
+    const room = result.children[0];
 
-    expect(result).toBeInstanceOf(DocumentPreview)
-    expect(result.tiles.tile_ezrr9kcs8i4nphv).toBeInstanceOf(Tile)
+    expect(result).toBeInstanceOf(DocumentPreview);
+    expect(result.tileSets["1"]).toBeInstanceOf(TileSet);
+    expect(result.tileSets["1"]).toMatchObject({
+      id: "1",
+      url: "https://example.com/world-tileset-16px.png",
+    });
+    expect(result.tiles.tile_ezrr9kcs8i4nphv).toBeInstanceOf(Tile);
     expect(result.tiles.tile_ezrr9kcs8i4nphv).toMatchObject({
-      id: 'tile_ezrr9kcs8i4nphv',
-      tileSet: '1',
-      patternType: 'NineSlice',
-    })
+      id: "tile_ezrr9kcs8i4nphv",
+      tileSetId: "1",
+      patternType: "NineSlice",
+    });
+    expect(result.tiles.tile_ezrr9kcs8i4nphv.tileSet).toBe(
+      result.tileSets["1"],
+    );
 
-    expect(room).toBeInstanceOf(Room)
+    expect(room).toBeInstanceOf(Room);
     if (!(room instanceof Room)) {
-      throw new Error('Expected room child to be a Room instance.')
+      throw new Error("Expected room child to be a Room instance.");
     }
     expect(room).toMatchObject({
-      id: 'room_xv7x1c19ogiwimm',
-      name: 'New Room',
+      id: "room_xv7x1c19ogiwimm",
+      name: "New Room",
       x: 0,
       y: 0,
       width: 480,
       height: 240,
-    })
+    });
 
-    const rectangle = room.children[0]
-    expect(rectangle).toBeInstanceOf(Rectangle)
+    const rectangle = room.children[0];
+    expect(rectangle).toBeInstanceOf(Rectangle);
     expect(rectangle).toMatchObject({
-      id: 'rect_ibtoef7i09c4q96',
+      id: "rect_ibtoef7i09c4q96",
       x: 384,
       y: 80,
       width: 96,
       height: 160,
-      tileId: 'tile_ezrr9kcs8i4nphv',
-    })
-    expect(rectangle).toBeInstanceOf(Rectangle)
+      tileId: "tile_ezrr9kcs8i4nphv",
+    });
+    expect(rectangle).toBeInstanceOf(Rectangle);
     if (!(rectangle instanceof Rectangle)) {
-      throw new Error('Expected room child to be a Rectangle instance.')
+      throw new Error("Expected room child to be a Rectangle instance.");
     }
-    expect(rectangle.tile).toBe(result.tiles.tile_ezrr9kcs8i4nphv)
+    expect(rectangle.tile).toBe(result.tiles.tile_ezrr9kcs8i4nphv);
 
-    const objectPlacement = room.children[1]
-    expect(objectPlacement).toBeInstanceOf(ObjectPlacement)
+    const objectPlacement = room.children[1];
+    expect(objectPlacement).toBeInstanceOf(ObjectPlacement);
     expect(objectPlacement).toMatchObject({
-      id: 'object_cua17u5ihexeova',
+      id: "object_cua17u5ihexeova",
       x: 128,
       y: 64,
-    })
-  })
+    });
+  });
 
-  test('supports an alternate API base URL', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ ok: true }))
+  test("supports an alternate API base URL", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
     const client = createClient({
-      projectId: 'project id',
-      publicToken: 'public token',
-      apiBaseUrl: 'http://localhost:4001',
+      projectId: "project id",
+      publicToken: "public token",
+      apiBaseUrl: "http://localhost:4001",
       fetch: fetchMock,
-    })
+    });
 
-    await client.fetchDocumentPreview({ documentId: 'document/id' })
+    await client.fetchDocumentPreview({ documentId: "document/id" });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:4001/document-preview/project%20id/document%2Fid?publicToken=public+token',
-    )
-  })
+      "http://localhost:4001/document-preview/project%20id/document%2Fid?publicToken=public+token",
+    );
+  });
 
-  test('throws a typed request error when the API responds with an error', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }))
+  test("throws a typed request error when the API responds with an error", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
     const client = createClient({
-      projectId: 'project',
-      publicToken: 'token',
+      projectId: "project",
+      publicToken: "token",
       fetch: fetchMock,
-    })
+    });
 
     await expect(
-      client.fetchDocumentPreview({ documentId: 'missing-document' }),
+      client.fetchDocumentPreview({ documentId: "missing-document" }),
     ).rejects.toMatchObject({
-      name: 'SpritedeckRequestError',
+      name: "SpritedeckRequestError",
       status: 404,
-    })
+    });
 
     await expect(
-      client.fetchDocumentPreview({ documentId: 'missing-document' }),
-    ).rejects.toBeInstanceOf(SpritedeckRequestError)
-  })
+      client.fetchDocumentPreview({ documentId: "missing-document" }),
+    ).rejects.toBeInstanceOf(SpritedeckRequestError);
+  });
 
-  test('requires IDs and tokens to be non-empty strings', async () => {
+  test("requires IDs and tokens to be non-empty strings", async () => {
     expect(() =>
-      createClient({ projectId: '', publicToken: 'token', fetch: vi.fn() }),
-    ).toThrow('`projectId` must be a non-empty string.')
+      createClient({ projectId: "", publicToken: "token", fetch: vi.fn() }),
+    ).toThrow("`projectId` must be a non-empty string.");
 
     const client = createClient({
-      projectId: 'project',
-      publicToken: 'token',
+      projectId: "project",
+      publicToken: "token",
       fetch: vi.fn(),
-    })
+    });
 
     await expect(
-      client.fetchDocumentPreview({ documentId: ' ' }),
-    ).rejects.toThrow('`documentId` must be a non-empty string.')
-  })
-})
+      client.fetchDocumentPreview({ documentId: " " }),
+    ).rejects.toThrow("`documentId` must be a non-empty string.");
+  });
+});
+
+describe("Rectangle#getDrawInstructions", () => {
+  test("returns a single full-rectangle instruction for Stamp tiles", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "Stamp",
+      frames: [{ x: 0, y: 0, w: 16, h: 16 }],
+      rectangle: { x: 384, y: 80, w: 96, h: 160 },
+    });
+
+    expect(rectangle.getDrawInstructions()).toEqual([
+      { source: [0, 0, 16, 16], dest: [384, 80, 96, 160] },
+    ]);
+  });
+
+  test("returns nine destination regions for NineSlice tiles", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "NineSlice",
+      frames: [
+        { x: 0, y: 0, w: 16, h: 16 },
+        { x: 16, y: 0, w: 16, h: 16 },
+        { x: 32, y: 0, w: 16, h: 16 },
+        { x: 0, y: 16, w: 16, h: 16 },
+        { x: 16, y: 16, w: 16, h: 16 },
+        { x: 32, y: 16, w: 16, h: 16 },
+        { x: 0, y: 32, w: 16, h: 16 },
+        { x: 16, y: 32, w: 16, h: 16 },
+        { x: 32, y: 32, w: 16, h: 16 },
+      ],
+      rectangle: { x: 384, y: 80, w: 96, h: 160 },
+    });
+
+    expect(rectangle.getDrawInstructions()).toEqual([
+      { source: [0, 0, 16, 16], dest: [384, 80, 16, 16] },
+      { source: [16, 0, 16, 16], dest: [400, 80, 64, 16] },
+      { source: [32, 0, 16, 16], dest: [464, 80, 16, 16] },
+      { source: [0, 16, 16, 16], dest: [384, 96, 16, 128] },
+      { source: [16, 16, 16, 16], dest: [400, 96, 64, 128] },
+      { source: [32, 16, 16, 16], dest: [464, 96, 16, 128] },
+      { source: [0, 32, 16, 16], dest: [384, 224, 16, 16] },
+      { source: [16, 32, 16, 16], dest: [400, 224, 64, 16] },
+      { source: [32, 32, 16, 16], dest: [464, 224, 16, 16] },
+    ]);
+  });
+
+  test("returns top, middle, and bottom regions for VerticalThree tiles", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "VerticalThree",
+      frames: [
+        { x: 0, y: 0, w: 16, h: 16 },
+        { x: 0, y: 16, w: 16, h: 16 },
+        { x: 0, y: 32, w: 16, h: 16 },
+      ],
+      rectangle: { x: 384, y: 80, w: 96, h: 160 },
+    });
+
+    expect(rectangle.getDrawInstructions()).toEqual([
+      { source: [0, 0, 16, 16], dest: [384, 80, 96, 16] },
+      { source: [0, 16, 16, 16], dest: [384, 96, 96, 128] },
+      { source: [0, 32, 16, 16], dest: [384, 224, 96, 16] },
+    ]);
+  });
+
+  test("returns left, middle, and right regions for HorizontalThree tiles", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "HorizontalThree",
+      frames: [
+        { x: 0, y: 0, w: 16, h: 16 },
+        { x: 16, y: 0, w: 16, h: 16 },
+        { x: 32, y: 0, w: 16, h: 16 },
+      ],
+      rectangle: { x: 384, y: 80, w: 96, h: 160 },
+    });
+
+    expect(rectangle.getDrawInstructions()).toEqual([
+      { source: [0, 0, 16, 16], dest: [384, 80, 16, 160] },
+      { source: [16, 0, 16, 16], dest: [400, 80, 64, 160] },
+      { source: [32, 0, 16, 16], dest: [464, 80, 16, 160] },
+    ]);
+  });
+
+  test("returns no instructions when a rectangle has no tile", () => {
+    const rectangle = new Rectangle(
+      {
+        id: "rect_without_tile",
+        type: "Rectangle",
+        x: 384,
+        y: 80,
+        w: 96,
+        h: 160,
+      },
+      { tiles: {} },
+    );
+
+    expect(rectangle.getDrawInstructions()).toEqual([]);
+  });
+});
 
 function jsonResponse(data: unknown): Response {
   return new Response(JSON.stringify(data), {
-    headers: { 'content-type': 'application/json' },
-  })
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function createTiledRectangle({
+  patternType,
+  frames,
+  rectangle,
+}: {
+  patternType: "NineSlice" | "Stamp" | "VerticalThree" | "HorizontalThree";
+  frames: { x: number; y: number; w: number; h: number }[];
+  rectangle: { x: number; y: number; w: number; h: number };
+}): Rectangle {
+  const tile = new Tile(
+    "tile_test",
+    {
+      tileSet: "tile_set_test",
+      patternType,
+      frames,
+    },
+    {},
+  );
+
+  return new Rectangle(
+    {
+      id: "rect_test",
+      type: "Rectangle",
+      tile: tile.id,
+      ...rectangle,
+    },
+    { tiles: { [tile.id]: tile } },
+  );
 }

@@ -4,6 +4,7 @@ import {
   type DocumentChildData,
 } from "./DocumentChild";
 import { Tile, type TileData } from "./Tile";
+import { TileSet } from "./TileSet";
 
 export interface DocumentPreviewData {
   id: string;
@@ -17,7 +18,7 @@ export interface DocumentPreviewData {
 export class DocumentPreview {
   readonly id: string;
   readonly name: string;
-  readonly tileSets: Record<string, string>;
+  readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
   readonly markers: unknown[];
   readonly children: DocumentChild[];
@@ -25,11 +26,16 @@ export class DocumentPreview {
   constructor(data: DocumentPreviewData) {
     this.id = data.id;
     this.name = data.name;
-    this.tileSets = data.tileSets ?? {};
+    this.tileSets = Object.fromEntries(
+      Object.entries(data.tileSets ?? {}).map(([id, url]) => [
+        id,
+        new TileSet(id, url),
+      ]),
+    );
     this.tiles = Object.fromEntries(
       Object.entries(data.tiles ?? {}).map(([id, tile]) => [
         id,
-        new Tile(id, tile),
+        new Tile(id, tile, this.tileSets),
       ]),
     );
     this.markers = data.markers ?? [];
