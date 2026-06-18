@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   createClient,
   DocumentPreview,
+  ObjectPlacement,
   Rectangle,
   Room,
   SpritedeckRequestError,
@@ -65,6 +66,12 @@ describe('createClient', () => {
               h: 160,
               tile: 'tile_ezrr9kcs8i4nphv',
             },
+            {
+              id: 'object_cua17u5ihexeova',
+              type: 'Object',
+              x: 128,
+              y: 64,
+            },
           ],
         },
       ],
@@ -91,8 +98,8 @@ describe('createClient', () => {
       name: 'New Room',
       x: 0,
       y: 0,
-      w: 480,
-      h: 240,
+      width: 480,
+      height: 240,
     })
 
     const rectangle = room.children[0]
@@ -101,9 +108,17 @@ describe('createClient', () => {
       id: 'rect_ibtoef7i09c4q96',
       x: 384,
       y: 80,
-      w: 96,
-      h: 160,
+      width: 96,
+      height: 160,
       tile: 'tile_ezrr9kcs8i4nphv',
+    })
+
+    const objectPlacement = room.children[1]
+    expect(objectPlacement).toBeInstanceOf(ObjectPlacement)
+    expect(objectPlacement).toMatchObject({
+      id: 'object_cua17u5ihexeova',
+      x: 128,
+      y: 64,
     })
   })
 

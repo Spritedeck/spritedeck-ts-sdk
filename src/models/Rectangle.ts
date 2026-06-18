@@ -13,16 +13,16 @@ export class Rectangle {
   readonly type = "Rectangle";
   readonly x: number;
   readonly y: number;
-  readonly w: number;
-  readonly h: number;
+  readonly width: number;
+  readonly height: number;
   readonly tile?: string;
 
   constructor(data: RectangleData) {
     this.id = data.id;
     this.x = data.x;
     this.y = data.y;
-    this.w = data.w;
-    this.h = data.h;
+    this.width = data.w;
+    this.height = data.h;
     this.tile = data.tile;
   }
 }

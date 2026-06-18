@@ -21,8 +21,8 @@ export class Room {
   readonly name?: string;
   readonly x?: number;
   readonly y?: number;
-  readonly w?: number;
-  readonly h?: number;
+  readonly width?: number;
+  readonly height?: number;
   readonly children: DocumentChild[];
 
   constructor(data: RoomData) {
@@ -30,8 +30,8 @@ export class Room {
     this.name = data.name;
     this.x = data.x;
     this.y = data.y;
-    this.w = data.w;
-    this.h = data.h;
+    this.width = data.w;
+    this.height = data.h;
     this.children = (data.children ?? []).map(createDocumentChild);
   }
 }
