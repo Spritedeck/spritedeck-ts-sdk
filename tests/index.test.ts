@@ -98,12 +98,12 @@ describe("createClient", () => {
     expect(result.tiles.tile_ezrr9kcs8i4nphv).toBeInstanceOf(Tile);
     expect(result.tiles.tile_ezrr9kcs8i4nphv).toMatchObject({
       id: "tile_ezrr9kcs8i4nphv",
-      tileSetId: "1",
       patternType: "NineSlice",
     });
     expect(result.tiles.tile_ezrr9kcs8i4nphv.tileSet).toBe(
       result.tileSets["1"],
     );
+    expect(result.tiles.tile_ezrr9kcs8i4nphv.tileSet?.id).toBe("1");
 
     expect(room).toBeInstanceOf(Room);
     if (!(room instanceof Room)) {
@@ -126,13 +126,13 @@ describe("createClient", () => {
       y: 80,
       width: 96,
       height: 160,
-      tileId: "tile_ezrr9kcs8i4nphv",
     });
     expect(rectangle).toBeInstanceOf(Rectangle);
     if (!(rectangle instanceof Rectangle)) {
       throw new Error("Expected room child to be a Rectangle instance.");
     }
     expect(rectangle.tile).toBe(result.tiles.tile_ezrr9kcs8i4nphv);
+    expect(rectangle.tile?.id).toBe("tile_ezrr9kcs8i4nphv");
 
     const objectPlacement = room.children[1];
     expect(objectPlacement).toBeInstanceOf(ObjectPlacement);

@@ -25,7 +25,6 @@ export interface TileData {
 
 export class Tile {
   readonly id: string;
-  readonly tileSetId: string;
   readonly tileSet?: TileSet;
   readonly patternType?: PatternType;
   readonly drawLayer?: number;
@@ -34,7 +33,6 @@ export class Tile {
 
   constructor(id: string, data: TileData, tileSets: Record<string, TileSet>) {
     this.id = id;
-    this.tileSetId = data.tileSet;
     this.tileSet = tileSets[data.tileSet];
     this.patternType = data.patternType;
     this.drawLayer = data.drawLayer;

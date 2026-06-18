@@ -26,7 +26,6 @@ export class Rectangle {
   readonly y: number;
   readonly width: number;
   readonly height: number;
-  readonly tileId?: string;
   readonly tile?: Tile;
 
   constructor(data: RectangleData, context: HydrationContext) {
@@ -35,7 +34,6 @@ export class Rectangle {
     this.y = data.y;
     this.width = data.w;
     this.height = data.h;
-    this.tileId = data.tile;
     this.tile = data.tile ? context.tiles[data.tile] : undefined;
   }
 
