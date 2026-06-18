@@ -1,10 +1,22 @@
 import type { HydrationContext } from "./DocumentChild";
-import type { SourceRect, Tile, TileFrameData } from "./Tile";
+import type {
+  SourceRect,
+  Tile,
+  TileFrameData,
+  TileFrameLayerData,
+  TileSourceData,
+} from "./Tile";
 
 export type RenderRect = [x: number, y: number, width: number, height: number];
 
 export interface RenderData {
-  imageUrl: string;
+  image: HTMLImageElement;
+  source: SourceRect;
+  dests: RenderRect[];
+}
+
+interface RenderInstruction {
+  image: HTMLImageElement;
   source: SourceRect;
   dest: RenderRect;
 }
@@ -38,26 +50,26 @@ export class Rectangle {
   }
 
   getRenderData(): RenderData[] {
-    if (!this.tile?.tileSet || this.tile.frames.length === 0) {
+    return groupRenderData(this.getRenderInstructions());
+  }
+
+  private getRenderInstructions(): RenderInstruction[] {
+    if (!this.tile?.tileSet?.image || this.tile.frames.length === 0) {
       return [];
     }
 
     const patternType = this.tile.patternType ?? "Stamp";
-    const imageUrl = this.tile.tileSet.url;
+    const image = this.tile.tileSet.image;
 
     switch (patternType) {
       case "NineSlice":
-        return getNineSliceInstructions(this, this.tile.frames, imageUrl);
+        return getNineSliceInstructions(this, this.tile.frames, image);
       case "VerticalThree":
-        return getVerticalThreeInstructions(this, this.tile.frames, imageUrl);
+        return getVerticalThreeInstructions(this, this.tile.frames, image);
       case "HorizontalThree":
-        return getHorizontalThreeInstructions(this, this.tile.frames, imageUrl);
+        return getHorizontalThreeInstructions(this, this.tile.frames, image);
       case "Stamp":
-        return tileFrameIntoArea(
-          this.tile.frames[0],
-          rectToDest(this),
-          imageUrl,
-        );
+        return getStampInstructions(this, this.tile.frames, image);
     }
   }
 }
@@ -65,13 +77,24 @@ export class Rectangle {
 function getNineSliceInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
-  imageUrl: string,
-): RenderData[] {
-  if (frames.length < 9) {
+  image: HTMLImageElement,
+): RenderInstruction[] {
+  const layer = getFirstLayer(frames);
+  const legacySources = frames.filter(isTileSourceData);
+  const tl = getLayerSource(layer, "tl") ?? legacySources[0];
+  const tm = getLayerSource(layer, "tm") ?? legacySources[1];
+  const tr = getLayerSource(layer, "tr") ?? legacySources[2];
+  const l = getLayerSource(layer, "l") ?? legacySources[3];
+  const m = getLayerSource(layer, "m") ?? legacySources[4];
+  const r = getLayerSource(layer, "r") ?? legacySources[5];
+  const bl = getLayerSource(layer, "bl") ?? legacySources[6];
+  const bm = getLayerSource(layer, "bm") ?? legacySources[7];
+  const br = getLayerSource(layer, "br") ?? legacySources[8];
+
+  if (!tl || !tm || !tr || !l || !m || !r || !bl || !bm || !br) {
     return [];
   }
 
-  const [tl, tm, tr, l, m, r, bl, bm, br] = frames;
   const leftWidth = tl.w;
   const rightWidth = tr.w;
   const topHeight = tl.h;
@@ -87,47 +110,47 @@ function getNineSliceInstructions(
     ...tileFrameIntoArea(
       tl,
       [rectangle.x, rectangle.y, leftWidth, topHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       tm,
       [middleX, rectangle.y, middleWidth, topHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       tr,
       [rightX, rectangle.y, rightWidth, topHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       l,
       [rectangle.x, middleY, leftWidth, middleHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       m,
       [middleX, middleY, middleWidth, middleHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       r,
       [rightX, middleY, rightWidth, middleHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       bl,
       [rectangle.x, bottomY, leftWidth, bottomHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       bm,
       [middleX, bottomY, middleWidth, bottomHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       br,
       [rightX, bottomY, rightWidth, bottomHeight],
-      imageUrl,
+      image,
     ),
   ];
 }
@@ -135,9 +158,19 @@ function getNineSliceInstructions(
 function getVerticalThreeInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
-  imageUrl: string,
-): RenderData[] {
-  const [top, middle, bottom] = getVerticalThreeFrames(frames);
+  image: HTMLImageElement,
+): RenderInstruction[] {
+  const layer = getFirstLayer(frames);
+  const legacySources = frames.filter(isTileSourceData);
+  const top =
+    getLayerSource(layer, "tm") ??
+    getLayerSource(layer, "tl") ??
+    legacySources[0];
+  const middle = getLayerSource(layer, "m") ?? legacySources[1];
+  const bottom =
+    getLayerSource(layer, "bm") ??
+    getLayerSource(layer, "bl") ??
+    legacySources[2];
 
   if (!top || !middle || !bottom) {
     return [];
@@ -151,17 +184,17 @@ function getVerticalThreeInstructions(
     ...tileFrameIntoArea(
       top,
       [rectangle.x, rectangle.y, rectangle.width, top.h],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       middle,
       [rectangle.x, middleY, rectangle.width, middleHeight],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       bottom,
       [rectangle.x, bottomY, rectangle.width, bottom.h],
-      imageUrl,
+      image,
     ),
   ];
 }
@@ -169,9 +202,19 @@ function getVerticalThreeInstructions(
 function getHorizontalThreeInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
-  imageUrl: string,
-): RenderData[] {
-  const [left, middle, right] = frames;
+  image: HTMLImageElement,
+): RenderInstruction[] {
+  const layer = getFirstLayer(frames);
+  const legacySources = frames.filter(isTileSourceData);
+  const left =
+    getLayerSource(layer, "l") ??
+    getLayerSource(layer, "tl") ??
+    legacySources[0];
+  const middle = getLayerSource(layer, "m") ?? legacySources[1];
+  const right =
+    getLayerSource(layer, "r") ??
+    getLayerSource(layer, "tr") ??
+    legacySources[2];
 
   if (!left || !middle || !right) {
     return [];
@@ -185,41 +228,45 @@ function getHorizontalThreeInstructions(
     ...tileFrameIntoArea(
       left,
       [rectangle.x, rectangle.y, left.w, rectangle.height],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       middle,
       [middleX, rectangle.y, middleWidth, rectangle.height],
-      imageUrl,
+      image,
     ),
     ...tileFrameIntoArea(
       right,
       [rightX, rectangle.y, right.w, rectangle.height],
-      imageUrl,
+      image,
     ),
   ];
 }
 
-function getVerticalThreeFrames(
+function getStampInstructions(
+  rectangle: Rectangle,
   frames: TileFrameData[],
-): [
-  top: TileFrameData | undefined,
-  middle: TileFrameData | undefined,
-  bottom: TileFrameData | undefined,
-] {
-  if (frames.length >= 7) {
-    return [frames[0], frames[3], frames[6]];
+  image: HTMLImageElement,
+): RenderInstruction[] {
+  const layer = getFirstLayer(frames);
+  const frame =
+    getLayerSource(layer, "m") ??
+    getFirstLayerSource(layer) ??
+    frames.find(isTileSourceData);
+
+  if (!frame) {
+    return [];
   }
 
-  return [frames[0], frames[1], frames[2]];
+  return tileFrameIntoArea(frame, rectToDest(rectangle), image);
 }
 
 function tileFrameIntoArea(
-  frame: TileFrameData,
+  frame: TileSourceData,
   area: RenderRect,
-  imageUrl: string,
-): RenderData[] {
-  const renderData: RenderData[] = [];
+  image: HTMLImageElement,
+): RenderInstruction[] {
+  const renderData: RenderInstruction[] = [];
   const [areaX, areaY, areaWidth, areaHeight] = area;
   const endX = areaX + areaWidth;
   const endY = areaY + areaHeight;
@@ -231,7 +278,7 @@ function tileFrameIntoArea(
 
       if (width > 0 && height > 0) {
         renderData.push({
-          imageUrl,
+          image,
           source: [frame.x, frame.y, width, height],
           dest: [x, y, width, height],
         });
@@ -244,4 +291,80 @@ function tileFrameIntoArea(
 
 function rectToDest(rectangle: Rectangle): RenderRect {
   return [rectangle.x, rectangle.y, rectangle.width, rectangle.height];
+}
+
+function getFirstLayer(
+  frames: TileFrameData[],
+): TileFrameLayerData | undefined {
+  const frame = frames[0];
+
+  if (!frame || isTileSourceData(frame)) {
+    return undefined;
+  }
+
+  return frame.layers?.[0];
+}
+
+function getLayerSource(
+  layer: TileFrameLayerData | undefined,
+  key: keyof TileFrameLayerData,
+): TileSourceData | undefined {
+  const source = layer?.[key];
+
+  if (!source) {
+    return undefined;
+  }
+
+  return sourceRectToData(source);
+}
+
+function getFirstLayerSource(
+  layer: TileFrameLayerData | undefined,
+): TileSourceData | undefined {
+  const source = layer ? Object.values(layer)[0] : undefined;
+
+  if (!source) {
+    return undefined;
+  }
+
+  return sourceRectToData(source);
+}
+
+function sourceRectToData([x, y, w, h]: SourceRect): TileSourceData {
+  return { x, y, w, h };
+}
+
+function isTileSourceData(frame: TileFrameData): frame is TileSourceData {
+  return "x" in frame && "y" in frame && "w" in frame && "h" in frame;
+}
+
+function groupRenderData(renderData: RenderInstruction[]): RenderData[] {
+  const groupedRenderData: RenderData[] = [];
+  const groupIndexes = new Map<HTMLImageElement, Map<string, number>>();
+
+  for (const item of renderData) {
+    const key = item.source.join(",");
+    let imageGroupIndexes = groupIndexes.get(item.image);
+
+    if (!imageGroupIndexes) {
+      imageGroupIndexes = new Map<string, number>();
+      groupIndexes.set(item.image, imageGroupIndexes);
+    }
+
+    const existingIndex = imageGroupIndexes.get(key);
+
+    if (existingIndex === undefined) {
+      imageGroupIndexes.set(key, groupedRenderData.length);
+      groupedRenderData.push({
+        image: item.image,
+        source: item.source,
+        dests: [item.dest],
+      });
+      continue;
+    }
+
+    groupedRenderData[existingIndex]?.dests.push(item.dest);
+  }
+
+  return groupedRenderData;
 }

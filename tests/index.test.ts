@@ -10,6 +10,24 @@ import {
   TileSet,
 } from "../src";
 
+type TestSourceRect = [number, number, number, number];
+
+interface TestLayer {
+  tl?: TestSourceRect;
+  tm?: TestSourceRect;
+  tr?: TestSourceRect;
+  l?: TestSourceRect;
+  m?: TestSourceRect;
+  r?: TestSourceRect;
+  bl?: TestSourceRect;
+  bm?: TestSourceRect;
+  br?: TestSourceRect;
+}
+
+const testTileSetImage = {
+  src: "https://example.com/world-tileset-16px.png",
+} as HTMLImageElement;
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -264,101 +282,211 @@ describe("DocumentPreview#loadAssets", () => {
 });
 
 describe("Rectangle#getRenderData", () => {
-  test("returns tiled instructions for Stamp tiles", () => {
+  test("returns grouped tiled instructions for Stamp tiles", () => {
     const rectangle = createTiledRectangle({
       patternType: "Stamp",
-      frames: [{ x: 0, y: 0, w: 16, h: 16 }],
+      layer: { m: [0, 0, 16, 16] },
       rectangle: { x: 384, y: 80, w: 40, h: 32 },
     });
 
     expect(rectangle.getRenderData()).toEqual([
-      createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
-      createExpectedInstruction([0, 0, 16, 16], [400, 80, 16, 16]),
-      createExpectedInstruction([0, 0, 8, 16], [416, 80, 8, 16]),
-      createExpectedInstruction([0, 0, 16, 16], [384, 96, 16, 16]),
-      createExpectedInstruction([0, 0, 16, 16], [400, 96, 16, 16]),
-      createExpectedInstruction([0, 0, 8, 16], [416, 96, 8, 16]),
+      createExpectedInstruction(
+        [0, 0, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [400, 80, 16, 16],
+          [384, 96, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction(
+        [0, 0, 8, 16],
+        [
+          [416, 80, 8, 16],
+          [416, 96, 8, 16],
+        ],
+      ),
     ]);
   });
 
-  test("returns tiled destination regions for NineSlice tiles", () => {
+  test("returns grouped tiled destination regions for NineSlice tiles", () => {
     const rectangle = createTiledRectangle({
       patternType: "NineSlice",
-      frames: [
-        { x: 0, y: 0, w: 16, h: 16 },
-        { x: 16, y: 0, w: 16, h: 16 },
-        { x: 32, y: 0, w: 16, h: 16 },
-        { x: 0, y: 16, w: 16, h: 16 },
-        { x: 16, y: 16, w: 16, h: 16 },
-        { x: 32, y: 16, w: 16, h: 16 },
-        { x: 0, y: 32, w: 16, h: 16 },
-        { x: 16, y: 32, w: 16, h: 16 },
-        { x: 32, y: 32, w: 16, h: 16 },
-      ],
+      layer: createNineSliceLayer(),
       rectangle: { x: 384, y: 80, w: 64, h: 48 },
     });
 
     expect(rectangle.getRenderData()).toEqual([
-      createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
-      createExpectedInstruction([16, 0, 16, 16], [400, 80, 16, 16]),
-      createExpectedInstruction([16, 0, 16, 16], [416, 80, 16, 16]),
-      createExpectedInstruction([32, 0, 16, 16], [432, 80, 16, 16]),
-      createExpectedInstruction([0, 16, 16, 16], [384, 96, 16, 16]),
-      createExpectedInstruction([16, 16, 16, 16], [400, 96, 16, 16]),
-      createExpectedInstruction([16, 16, 16, 16], [416, 96, 16, 16]),
-      createExpectedInstruction([32, 16, 16, 16], [432, 96, 16, 16]),
-      createExpectedInstruction([0, 32, 16, 16], [384, 112, 16, 16]),
-      createExpectedInstruction([16, 32, 16, 16], [400, 112, 16, 16]),
-      createExpectedInstruction([16, 32, 16, 16], [416, 112, 16, 16]),
-      createExpectedInstruction([32, 32, 16, 16], [432, 112, 16, 16]),
+      createExpectedInstruction([0, 0, 16, 16], [[384, 80, 16, 16]]),
+      createExpectedInstruction(
+        [16, 0, 16, 16],
+        [
+          [400, 80, 16, 16],
+          [416, 80, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 0, 16, 16], [[432, 80, 16, 16]]),
+      createExpectedInstruction([0, 16, 16, 16], [[384, 96, 16, 16]]),
+      createExpectedInstruction(
+        [16, 16, 16, 16],
+        [
+          [400, 96, 16, 16],
+          [416, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 16, 16, 16], [[432, 96, 16, 16]]),
+      createExpectedInstruction([0, 32, 16, 16], [[384, 112, 16, 16]]),
+      createExpectedInstruction(
+        [16, 32, 16, 16],
+        [
+          [400, 112, 16, 16],
+          [416, 112, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 32, 16, 16], [[432, 112, 16, 16]]),
+    ]);
+  });
+
+  test("returns one group per repeated NineSlice source", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "NineSlice",
+      layer: createNineSliceLayer(),
+      rectangle: { x: 384, y: 80, w: 64, h: 48 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction([0, 0, 16, 16], [[384, 80, 16, 16]]),
+      createExpectedInstruction(
+        [16, 0, 16, 16],
+        [
+          [400, 80, 16, 16],
+          [416, 80, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 0, 16, 16], [[432, 80, 16, 16]]),
+      createExpectedInstruction([0, 16, 16, 16], [[384, 96, 16, 16]]),
+      createExpectedInstruction(
+        [16, 16, 16, 16],
+        [
+          [400, 96, 16, 16],
+          [416, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 16, 16, 16], [[432, 96, 16, 16]]),
+      createExpectedInstruction([0, 32, 16, 16], [[384, 112, 16, 16]]),
+      createExpectedInstruction(
+        [16, 32, 16, 16],
+        [
+          [400, 112, 16, 16],
+          [416, 112, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 32, 16, 16], [[432, 112, 16, 16]]),
+    ]);
+  });
+
+  test("keeps cropped edge tiles in separate groups", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "Stamp",
+      layer: { m: [0, 0, 16, 16] },
+      rectangle: { x: 384, y: 80, w: 40, h: 32 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction(
+        [0, 0, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [400, 80, 16, 16],
+          [384, 96, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction(
+        [0, 0, 8, 16],
+        [
+          [416, 80, 8, 16],
+          [416, 96, 8, 16],
+        ],
+      ),
     ]);
   });
 
   test("returns top, middle, and bottom regions for VerticalThree tiles", () => {
     const rectangle = createTiledRectangle({
       patternType: "VerticalThree",
-      frames: [
-        { x: 0, y: 0, w: 16, h: 16 },
-        { x: 0, y: 16, w: 16, h: 16 },
-        { x: 0, y: 32, w: 16, h: 16 },
-      ],
+      layer: {
+        tm: [0, 0, 16, 16],
+        m: [0, 16, 16, 16],
+        bm: [0, 32, 16, 16],
+      },
       rectangle: { x: 384, y: 80, w: 40, h: 48 },
     });
 
     expect(rectangle.getRenderData()).toEqual([
-      createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
-      createExpectedInstruction([0, 0, 16, 16], [400, 80, 16, 16]),
-      createExpectedInstruction([0, 0, 8, 16], [416, 80, 8, 16]),
-      createExpectedInstruction([0, 16, 16, 16], [384, 96, 16, 16]),
-      createExpectedInstruction([0, 16, 16, 16], [400, 96, 16, 16]),
-      createExpectedInstruction([0, 16, 8, 16], [416, 96, 8, 16]),
-      createExpectedInstruction([0, 32, 16, 16], [384, 112, 16, 16]),
-      createExpectedInstruction([0, 32, 16, 16], [400, 112, 16, 16]),
-      createExpectedInstruction([0, 32, 8, 16], [416, 112, 8, 16]),
+      createExpectedInstruction(
+        [0, 0, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [400, 80, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([0, 0, 8, 16], [[416, 80, 8, 16]]),
+      createExpectedInstruction(
+        [0, 16, 16, 16],
+        [
+          [384, 96, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([0, 16, 8, 16], [[416, 96, 8, 16]]),
+      createExpectedInstruction(
+        [0, 32, 16, 16],
+        [
+          [384, 112, 16, 16],
+          [400, 112, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([0, 32, 8, 16], [[416, 112, 8, 16]]),
     ]);
   });
 
   test("returns left, middle, and right regions for HorizontalThree tiles", () => {
     const rectangle = createTiledRectangle({
       patternType: "HorizontalThree",
-      frames: [
-        { x: 0, y: 0, w: 16, h: 16 },
-        { x: 16, y: 0, w: 16, h: 16 },
-        { x: 32, y: 0, w: 16, h: 16 },
-      ],
+      layer: {
+        l: [0, 0, 16, 16],
+        m: [16, 0, 16, 16],
+        r: [32, 0, 16, 16],
+      },
       rectangle: { x: 384, y: 80, w: 48, h: 40 },
     });
 
     expect(rectangle.getRenderData()).toEqual([
-      createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
-      createExpectedInstruction([0, 0, 16, 16], [384, 96, 16, 16]),
-      createExpectedInstruction([0, 0, 16, 8], [384, 112, 16, 8]),
-      createExpectedInstruction([16, 0, 16, 16], [400, 80, 16, 16]),
-      createExpectedInstruction([16, 0, 16, 16], [400, 96, 16, 16]),
-      createExpectedInstruction([16, 0, 16, 8], [400, 112, 16, 8]),
-      createExpectedInstruction([32, 0, 16, 16], [416, 80, 16, 16]),
-      createExpectedInstruction([32, 0, 16, 16], [416, 96, 16, 16]),
-      createExpectedInstruction([32, 0, 16, 8], [416, 112, 16, 8]),
+      createExpectedInstruction(
+        [0, 0, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [384, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([0, 0, 16, 8], [[384, 112, 16, 8]]),
+      createExpectedInstruction(
+        [16, 0, 16, 16],
+        [
+          [400, 80, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([16, 0, 16, 8], [[400, 112, 16, 8]]),
+      createExpectedInstruction(
+        [32, 0, 16, 16],
+        [
+          [416, 80, 16, 16],
+          [416, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction([32, 0, 16, 8], [[416, 112, 16, 8]]),
     ]);
   });
 
@@ -387,36 +515,44 @@ function jsonResponse(data: unknown): Response {
 
 function createExpectedInstruction(
   source: [number, number, number, number],
-  dest: [number, number, number, number],
+  dests: [number, number, number, number][],
 ) {
   return {
-    imageUrl: "https://example.com/world-tileset-16px.png",
+    image: testTileSetImage,
     source,
-    dest,
+    dests,
   };
 }
 
 function createTiledRectangle({
   patternType,
-  frames,
+  layer,
   rectangle,
 }: {
   patternType: "NineSlice" | "Stamp" | "VerticalThree" | "HorizontalThree";
-  frames: { x: number; y: number; w: number; h: number }[];
+  layer: TestLayer;
   rectangle: { x: number; y: number; w: number; h: number };
 }): Rectangle {
+  const tileSet = new TileSet(
+    "tile_set_test",
+    "https://example.com/world-tileset-16px.png",
+  );
+  tileSet.image = testTileSetImage;
+
   const tile = new Tile(
     "tile_test",
     {
       tileSet: "tile_set_test",
       patternType,
-      frames,
+      frames: [
+        {
+          delayAfter: 200,
+          layers: [layer],
+        },
+      ],
     },
     {
-      tile_set_test: new TileSet(
-        "tile_set_test",
-        "https://example.com/world-tileset-16px.png",
-      ),
+      tile_set_test: tileSet,
     },
   );
 
@@ -429,6 +565,20 @@ function createTiledRectangle({
     },
     { tiles: { [tile.id]: tile } },
   );
+}
+
+function createNineSliceLayer(): TestLayer {
+  return {
+    tl: [0, 0, 16, 16],
+    tm: [16, 0, 16, 16],
+    tr: [32, 0, 16, 16],
+    l: [0, 16, 16, 16],
+    m: [16, 16, 16, 16],
+    r: [32, 16, 16, 16],
+    bl: [0, 32, 16, 16],
+    bm: [16, 32, 16, 16],
+    br: [32, 32, 16, 16],
+  };
 }
 
 class FakeImage {

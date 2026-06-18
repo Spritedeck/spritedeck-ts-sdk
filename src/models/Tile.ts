@@ -8,12 +8,31 @@ export type PatternType =
 
 export type SourceRect = [x: number, y: number, width: number, height: number];
 
-export interface TileFrameData {
+export interface TileSourceData {
   x: number;
   y: number;
   w: number;
   h: number;
 }
+
+export interface TileFrameLayerData {
+  tl?: SourceRect;
+  tm?: SourceRect;
+  tr?: SourceRect;
+  l?: SourceRect;
+  m?: SourceRect;
+  r?: SourceRect;
+  bl?: SourceRect;
+  bm?: SourceRect;
+  br?: SourceRect;
+}
+
+export interface TileAnimationFrameData {
+  delayAfter?: number;
+  layers?: TileFrameLayerData[];
+}
+
+export type TileFrameData = TileAnimationFrameData | TileSourceData;
 
 export interface TileData {
   tileSet: string;
