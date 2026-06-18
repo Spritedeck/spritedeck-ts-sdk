@@ -43,4 +43,10 @@ export class DocumentPreview {
       createDocumentChild(child, { tiles: this.tiles }),
     );
   }
+
+  async loadAssets(): Promise<void> {
+    await Promise.all(
+      Object.values(this.tileSets).map((tileSet) => tileSet.loadImage()),
+    );
+  }
 }

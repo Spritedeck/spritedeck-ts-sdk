@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createClient,
   DocumentPreview,
@@ -9,6 +9,10 @@ import {
   Tile,
   TileSet,
 } from "../src";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("createClient", () => {
   test("fetches a document preview using the configured project and token", async () => {
@@ -196,6 +200,69 @@ describe("createClient", () => {
   });
 });
 
+describe("DocumentPreview#loadAssets", () => {
+  test("loads every tile set image and attaches it to the tile set", async () => {
+    const createdImages: FakeImage[] = [];
+    vi.stubGlobal(
+      "Image",
+      class extends FakeImage {
+        constructor() {
+          super();
+          createdImages.push(this);
+        }
+      },
+    );
+    const preview = new DocumentPreview({
+      id: "doc_with_assets",
+      name: "Document with assets",
+      tileSets: {
+        terrain: "https://example.com/terrain.png",
+        props: "https://example.com/props.png",
+      },
+    });
+
+    const loadPromise = preview.loadAssets();
+
+    expect(createdImages.map((image) => image.src)).toEqual([
+      "https://example.com/terrain.png",
+      "https://example.com/props.png",
+    ]);
+
+    createdImages.forEach((image) => image.completeLoad());
+    await loadPromise;
+
+    expect(preview.tileSets.terrain.image).toBe(createdImages[0]);
+    expect(preview.tileSets.props.image).toBe(createdImages[1]);
+  });
+
+  test("rejects when a tile set image fails to load", async () => {
+    const createdImages: FakeImage[] = [];
+    vi.stubGlobal(
+      "Image",
+      class extends FakeImage {
+        constructor() {
+          super();
+          createdImages.push(this);
+        }
+      },
+    );
+    const preview = new DocumentPreview({
+      id: "doc_with_missing_asset",
+      name: "Document with missing asset",
+      tileSets: {
+        missing: "https://example.com/missing.png",
+      },
+    });
+
+    const loadPromise = preview.loadAssets();
+
+    createdImages[0].failLoad();
+    await expect(loadPromise).rejects.toThrow(
+      "Failed to load tile set image: https://example.com/missing.png",
+    );
+  });
+});
+
 describe("Rectangle#getRenderData", () => {
   test("returns tiled instructions for Stamp tiles", () => {
     const rectangle = createTiledRectangle({
@@ -362,4 +429,22 @@ function createTiledRectangle({
     },
     { tiles: { [tile.id]: tile } },
   );
+}
+
+class FakeImage {
+  complete = false;
+  naturalWidth = 0;
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  src = "";
+
+  completeLoad(): void {
+    this.complete = true;
+    this.naturalWidth = 16;
+    this.onload?.();
+  }
+
+  failLoad(): void {
+    this.onerror?.();
+  }
 }
