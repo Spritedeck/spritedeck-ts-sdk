@@ -196,7 +196,7 @@ describe("createClient", () => {
   });
 });
 
-describe("Rectangle#getDrawInstructions", () => {
+describe("Rectangle#getRenderData", () => {
   test("returns tiled instructions for Stamp tiles", () => {
     const rectangle = createTiledRectangle({
       patternType: "Stamp",
@@ -204,7 +204,7 @@ describe("Rectangle#getDrawInstructions", () => {
       rectangle: { x: 384, y: 80, w: 40, h: 32 },
     });
 
-    expect(rectangle.getDrawInstructions()).toEqual([
+    expect(rectangle.getRenderData()).toEqual([
       createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
       createExpectedInstruction([0, 0, 16, 16], [400, 80, 16, 16]),
       createExpectedInstruction([0, 0, 8, 16], [416, 80, 8, 16]),
@@ -231,7 +231,7 @@ describe("Rectangle#getDrawInstructions", () => {
       rectangle: { x: 384, y: 80, w: 64, h: 48 },
     });
 
-    expect(rectangle.getDrawInstructions()).toEqual([
+    expect(rectangle.getRenderData()).toEqual([
       createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
       createExpectedInstruction([16, 0, 16, 16], [400, 80, 16, 16]),
       createExpectedInstruction([16, 0, 16, 16], [416, 80, 16, 16]),
@@ -258,7 +258,7 @@ describe("Rectangle#getDrawInstructions", () => {
       rectangle: { x: 384, y: 80, w: 40, h: 48 },
     });
 
-    expect(rectangle.getDrawInstructions()).toEqual([
+    expect(rectangle.getRenderData()).toEqual([
       createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
       createExpectedInstruction([0, 0, 16, 16], [400, 80, 16, 16]),
       createExpectedInstruction([0, 0, 8, 16], [416, 80, 8, 16]),
@@ -282,7 +282,7 @@ describe("Rectangle#getDrawInstructions", () => {
       rectangle: { x: 384, y: 80, w: 48, h: 40 },
     });
 
-    expect(rectangle.getDrawInstructions()).toEqual([
+    expect(rectangle.getRenderData()).toEqual([
       createExpectedInstruction([0, 0, 16, 16], [384, 80, 16, 16]),
       createExpectedInstruction([0, 0, 16, 16], [384, 96, 16, 16]),
       createExpectedInstruction([0, 0, 16, 8], [384, 112, 16, 8]),
@@ -308,7 +308,7 @@ describe("Rectangle#getDrawInstructions", () => {
       { tiles: {} },
     );
 
-    expect(rectangle.getDrawInstructions()).toEqual([]);
+    expect(rectangle.getRenderData()).toEqual([]);
   });
 });
 

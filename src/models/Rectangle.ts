@@ -1,12 +1,12 @@
 import type { HydrationContext } from "./DocumentChild";
 import type { SourceRect, Tile, TileFrameData } from "./Tile";
 
-export type DrawRect = [x: number, y: number, width: number, height: number];
+export type RenderRect = [x: number, y: number, width: number, height: number];
 
-export interface DrawInstruction {
+export interface RenderData {
   imageUrl: string;
   source: SourceRect;
-  dest: DrawRect;
+  dest: RenderRect;
 }
 
 export interface RectangleData {
@@ -39,7 +39,7 @@ export class Rectangle {
     this.tile = data.tile ? context.tiles[data.tile] : undefined;
   }
 
-  getDrawInstructions(): DrawInstruction[] {
+  getRenderData(): RenderData[] {
     if (!this.tile?.tileSet || this.tile.frames.length === 0) {
       return [];
     }
@@ -68,7 +68,7 @@ function getNineSliceInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
   imageUrl: string,
-): DrawInstruction[] {
+): RenderData[] {
   if (frames.length < 9) {
     return [];
   }
@@ -138,7 +138,7 @@ function getVerticalThreeInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
   imageUrl: string,
-): DrawInstruction[] {
+): RenderData[] {
   const [top, middle, bottom] = getVerticalThreeFrames(frames);
 
   if (!top || !middle || !bottom) {
@@ -172,7 +172,7 @@ function getHorizontalThreeInstructions(
   rectangle: Rectangle,
   frames: TileFrameData[],
   imageUrl: string,
-): DrawInstruction[] {
+): RenderData[] {
   const [left, middle, right] = frames;
 
   if (!left || !middle || !right) {
@@ -218,10 +218,10 @@ function getVerticalThreeFrames(
 
 function tileFrameIntoArea(
   frame: TileFrameData,
-  area: DrawRect,
+  area: RenderRect,
   imageUrl: string,
-): DrawInstruction[] {
-  const instructions: DrawInstruction[] = [];
+): RenderData[] {
+  const renderData: RenderData[] = [];
   const [areaX, areaY, areaWidth, areaHeight] = area;
   const endX = areaX + areaWidth;
   const endY = areaY + areaHeight;
@@ -232,7 +232,7 @@ function tileFrameIntoArea(
       const height = Math.min(frame.h, endY - y);
 
       if (width > 0 && height > 0) {
-        instructions.push({
+        renderData.push({
           imageUrl,
           source: [frame.x, frame.y, width, height],
           dest: [x, y, width, height],
@@ -241,9 +241,9 @@ function tileFrameIntoArea(
     }
   }
 
-  return instructions;
+  return renderData;
 }
 
-function rectToDest(rectangle: Rectangle): DrawRect {
+function rectToDest(rectangle: Rectangle): RenderRect {
   return [rectangle.x, rectangle.y, rectangle.width, rectangle.height];
 }
