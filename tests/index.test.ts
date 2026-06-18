@@ -519,6 +519,7 @@ function createExpectedInstruction(
 ) {
   return {
     image: testTileSetImage,
+    imageUrl: "https://example.com/world-tileset-16px.png",
     source,
     dests,
   };
