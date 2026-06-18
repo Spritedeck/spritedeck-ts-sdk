@@ -1,5 +1,11 @@
 import { describe, expect, test, vi } from 'vitest'
-import { createClient, SpritedeckRequestError } from '../src'
+import {
+  createClient,
+  DocumentPreview,
+  Rectangle,
+  Room,
+  SpritedeckRequestError,
+} from '../src'
 
 describe('createClient', () => {
   test('fetches a document preview using the configured project and token', async () => {
@@ -19,10 +25,86 @@ describe('createClient', () => {
       documentId: 'doc_ewj4vuye4sbegwb',
     })
 
-    expect(result).toEqual(preview)
+    expect(result).toBeInstanceOf(DocumentPreview)
+    expect(result).toMatchObject(preview)
     expect(fetchMock).toHaveBeenCalledWith(
       'https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18',
     )
+  })
+
+  test('hydrates document and room children into model instances', async () => {
+    const preview = {
+      id: 'doc_y1tu8sahjma6e88',
+      name: 'New Document',
+      tileSets: {
+        '1': 'https://example.com/world-tileset-16px.png',
+      },
+      tiles: {
+        tile_ezrr9kcs8i4nphv: {
+          tileSet: '1',
+          patternType: 'NineSlice',
+        },
+      },
+      markers: [],
+      children: [
+        {
+          id: 'room_xv7x1c19ogiwimm',
+          type: 'Room',
+          name: 'New Room',
+          x: 0,
+          y: 0,
+          w: 480,
+          h: 240,
+          children: [
+            {
+              id: 'rect_ibtoef7i09c4q96',
+              type: 'Rectangle',
+              x: 384,
+              y: 80,
+              w: 96,
+              h: 160,
+              tile: 'tile_ezrr9kcs8i4nphv',
+            },
+          ],
+        },
+      ],
+    } as const
+    const fetchMock = vi.fn(async () => jsonResponse(preview))
+    const client = createClient({
+      projectId: 'project',
+      publicToken: 'token',
+      fetch: fetchMock,
+    })
+
+    const result = await client.fetchDocumentPreview({
+      documentId: 'doc_y1tu8sahjma6e88',
+    })
+    const room = result.children[0]
+
+    expect(result).toBeInstanceOf(DocumentPreview)
+    expect(room).toBeInstanceOf(Room)
+    if (!(room instanceof Room)) {
+      throw new Error('Expected room child to be a Room instance.')
+    }
+    expect(room).toMatchObject({
+      id: 'room_xv7x1c19ogiwimm',
+      name: 'New Room',
+      x: 0,
+      y: 0,
+      w: 480,
+      h: 240,
+    })
+
+    const rectangle = room.children[0]
+    expect(rectangle).toBeInstanceOf(Rectangle)
+    expect(rectangle).toMatchObject({
+      id: 'rect_ibtoef7i09c4q96',
+      x: 384,
+      y: 80,
+      w: 96,
+      h: 160,
+      tile: 'tile_ezrr9kcs8i4nphv',
+    })
   })
 
   test('supports an alternate API base URL', async () => {
