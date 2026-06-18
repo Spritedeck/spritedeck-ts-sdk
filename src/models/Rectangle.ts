@@ -1,3 +1,6 @@
+import type { HydrationContext } from "./DocumentChild";
+import type { Tile } from "./Tile";
+
 export interface RectangleData {
   id: string;
   type: "Rectangle";
@@ -15,14 +18,16 @@ export class Rectangle {
   readonly y: number;
   readonly width: number;
   readonly height: number;
-  readonly tile?: string;
+  readonly tileId?: string;
+  readonly tile?: Tile;
 
-  constructor(data: RectangleData) {
+  constructor(data: RectangleData, context: HydrationContext) {
     this.id = data.id;
     this.x = data.x;
     this.y = data.y;
     this.width = data.w;
     this.height = data.h;
-    this.tile = data.tile;
+    this.tileId = data.tile;
+    this.tile = data.tile ? context.tiles[data.tile] : undefined;
   }
 }

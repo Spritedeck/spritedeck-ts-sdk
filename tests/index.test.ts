@@ -6,6 +6,7 @@ import {
   Rectangle,
   Room,
   SpritedeckRequestError,
+  Tile,
 } from '../src'
 
 describe('createClient', () => {
@@ -89,6 +90,13 @@ describe('createClient', () => {
     const room = result.children[0]
 
     expect(result).toBeInstanceOf(DocumentPreview)
+    expect(result.tiles.tile_ezrr9kcs8i4nphv).toBeInstanceOf(Tile)
+    expect(result.tiles.tile_ezrr9kcs8i4nphv).toMatchObject({
+      id: 'tile_ezrr9kcs8i4nphv',
+      tileSet: '1',
+      patternType: 'NineSlice',
+    })
+
     expect(room).toBeInstanceOf(Room)
     if (!(room instanceof Room)) {
       throw new Error('Expected room child to be a Room instance.')
@@ -110,8 +118,13 @@ describe('createClient', () => {
       y: 80,
       width: 96,
       height: 160,
-      tile: 'tile_ezrr9kcs8i4nphv',
+      tileId: 'tile_ezrr9kcs8i4nphv',
     })
+    expect(rectangle).toBeInstanceOf(Rectangle)
+    if (!(rectangle instanceof Rectangle)) {
+      throw new Error('Expected room child to be a Rectangle instance.')
+    }
+    expect(rectangle.tile).toBe(result.tiles.tile_ezrr9kcs8i4nphv)
 
     const objectPlacement = room.children[1]
     expect(objectPlacement).toBeInstanceOf(ObjectPlacement)

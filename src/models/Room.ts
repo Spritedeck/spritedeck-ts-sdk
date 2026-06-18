@@ -2,6 +2,7 @@ import {
   createDocumentChild,
   type DocumentChild,
   type DocumentChildData,
+  type HydrationContext,
 } from "./DocumentChild";
 
 export interface RoomData {
@@ -25,13 +26,15 @@ export class Room {
   readonly height?: number;
   readonly children: DocumentChild[];
 
-  constructor(data: RoomData) {
+  constructor(data: RoomData, context: HydrationContext) {
     this.id = data.id;
     this.name = data.name;
     this.x = data.x;
     this.y = data.y;
     this.width = data.w;
     this.height = data.h;
-    this.children = (data.children ?? []).map(createDocumentChild);
+    this.children = (data.children ?? []).map((child) =>
+      createDocumentChild(child, context),
+    );
   }
 }
