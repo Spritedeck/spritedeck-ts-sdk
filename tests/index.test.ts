@@ -92,6 +92,7 @@ describe("createClient", () => {
             {
               id: "object_cua17u5ihexeova",
               type: "Object",
+              objectType: "ot_jl937pis0l821u6",
               x: 128,
               y: 64,
             },
@@ -160,6 +161,7 @@ describe("createClient", () => {
     expect(objectPlacement).toBeInstanceOf(ObjectPlacement);
     expect(objectPlacement).toMatchObject({
       id: "object_cua17u5ihexeova",
+      objectTypeId: "ot_jl937pis0l821u6",
       x: 128,
       y: 64,
     });
