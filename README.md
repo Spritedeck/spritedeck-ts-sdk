@@ -168,6 +168,7 @@ interface ObjectPlacementData {
   id: string
   type: 'Object'
   objectType: string
+  variant?: string | null
   x: number
   y: number
   events?: SpritedeckEvent[]
@@ -177,6 +178,7 @@ class ObjectPlacement {
   readonly id: string
   readonly type: 'Object'
   readonly objectTypeId: string
+  readonly variantId: string | null
   readonly x: number
   readonly y: number
   readonly events: SpritedeckEvent[]

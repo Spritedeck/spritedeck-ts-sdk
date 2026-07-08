@@ -19,6 +19,7 @@ export interface ObjectPlacementData {
   id: string;
   type: "Object";
   objectType: string;
+  variant?: string | null;
   x: number;
   y: number;
   events?: SpritedeckEvent[];
@@ -28,6 +29,7 @@ export class ObjectPlacement {
   readonly id: string;
   readonly type = "Object";
   readonly objectTypeId: string;
+  readonly variantId: string | null;
   readonly x: number;
   readonly y: number;
   readonly events: SpritedeckEvent[];
@@ -35,6 +37,7 @@ export class ObjectPlacement {
   constructor(data: ObjectPlacementData) {
     this.id = data.id;
     this.objectTypeId = data.objectType;
+    this.variantId = data.variant ?? null;
     this.x = data.x;
     this.y = data.y;
     this.events = data.events ?? [];
