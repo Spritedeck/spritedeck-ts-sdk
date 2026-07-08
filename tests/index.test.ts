@@ -95,6 +95,26 @@ describe("createClient", () => {
               objectType: "ot_jl937pis0l821u6",
               x: 128,
               y: 64,
+              events: [
+                {
+                  requirements: [],
+                  disqualifiers: [],
+                  triggers: [
+                    {
+                      type: "Interact",
+                      events: [
+                        {
+                          type: "Text Message",
+                          text: {
+                            en: "Hello there from Spritedeck!",
+                          },
+                          faceHero: "object_cua17u5ihexeova",
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
             },
           ],
         },
@@ -164,6 +184,26 @@ describe("createClient", () => {
       objectTypeId: "ot_jl937pis0l821u6",
       x: 128,
       y: 64,
+      events: [
+        {
+          requirements: [],
+          disqualifiers: [],
+          triggers: [
+            {
+              type: "Interact",
+              events: [
+                {
+                  type: "Text Message",
+                  text: {
+                    en: "Hello there from Spritedeck!",
+                  },
+                  faceHero: "object_cua17u5ihexeova",
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
   });
 
