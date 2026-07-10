@@ -185,16 +185,9 @@ function getVerticalThreeInstructions(
   imageUrl: string,
 ): RenderInstruction[] {
   const layer = getFirstLayer(frames);
-  const legacySources = frames.filter(isTileSourceData);
-  const top =
-    getLayerSource(layer, "tm") ??
-    getLayerSource(layer, "tl") ??
-    legacySources[0];
-  const middle = getLayerSource(layer, "m") ?? legacySources[1];
-  const bottom =
-    getLayerSource(layer, "bm") ??
-    getLayerSource(layer, "bl") ??
-    legacySources[2];
+  const top = getLayerSource(layer, "tl");
+  const middle = getLayerSource(layer, "l");
+  const bottom = getLayerSource(layer, "bl");
 
   if (!top || !middle || !bottom) {
     return [];
@@ -233,16 +226,9 @@ function getHorizontalThreeInstructions(
   imageUrl: string,
 ): RenderInstruction[] {
   const layer = getFirstLayer(frames);
-  const legacySources = frames.filter(isTileSourceData);
-  const left =
-    getLayerSource(layer, "l") ??
-    getLayerSource(layer, "tl") ??
-    legacySources[0];
-  const middle = getLayerSource(layer, "m") ?? legacySources[1];
-  const right =
-    getLayerSource(layer, "r") ??
-    getLayerSource(layer, "tr") ??
-    legacySources[2];
+  const left = getLayerSource(layer, "tl");
+  const middle = getLayerSource(layer, "tm");
+  const right = getLayerSource(layer, "tr");
 
   if (!left || !middle || !right) {
     return [];
