@@ -460,9 +460,9 @@ describe("Rectangle#getRenderData", () => {
     const rectangle = createTiledRectangle({
       patternType: "VerticalThree",
       layer: {
-        tm: [0, 0, 16, 16],
-        m: [0, 16, 16, 16],
-        bm: [0, 32, 16, 16],
+        tl: [0, 0, 16, 16],
+        l: [0, 16, 16, 16],
+        bl: [0, 32, 16, 16],
       },
       rectangle: { x: 384, y: 80, w: 40, h: 48 },
     });
@@ -499,9 +499,9 @@ describe("Rectangle#getRenderData", () => {
     const rectangle = createTiledRectangle({
       patternType: "HorizontalThree",
       layer: {
-        l: [0, 0, 16, 16],
-        m: [16, 0, 16, 16],
-        r: [32, 0, 16, 16],
+        tl: [0, 0, 16, 16],
+        tm: [16, 0, 16, 16],
+        tr: [32, 0, 16, 16],
       },
       rectangle: { x: 384, y: 80, w: 48, h: 40 },
     });
