@@ -1,6 +1,7 @@
-import { DocumentPreview, type DocumentPreviewData } from "./models";
+import { SpritedeckDocument, type SpritedeckDocumentData } from "./models";
 
 export * from "./models";
+export * from "./buildDocument";
 
 const DEFAULT_API_BASE_URL = "https://preview-api.spritedeck.com";
 
@@ -13,12 +14,17 @@ export interface CreateClientOptions {
   fetch?: FetchLike;
 }
 
-export interface FetchDocumentPreviewOptions {
+export interface FetchDocumentOptions {
   documentId: string;
 }
 
+/** @deprecated Use `FetchDocumentOptions`. */
+export type FetchDocumentPreviewOptions = FetchDocumentOptions;
+
 export interface SpritedeckClient {
-  fetchDocumentPreview<TResponse = DocumentPreview>(
+  fetchDocument(options: FetchDocumentOptions): Promise<SpritedeckDocument>;
+  /** @deprecated Use `fetchDocument`. */
+  fetchDocumentPreview<TResponse = SpritedeckDocument>(
     options: FetchDocumentPreviewOptions,
   ): Promise<TResponse>;
 }
@@ -51,29 +57,36 @@ export function createClient(options: CreateClientOptions): SpritedeckClient {
     );
   }
 
+  const fetchDocument = async ({
+    documentId,
+  }: FetchDocumentOptions): Promise<SpritedeckDocument> => {
+    const normalizedDocumentId = requireNonEmptyString(
+      documentId,
+      "documentId",
+    );
+    const url = buildDocumentPreviewUrl({
+      apiBaseUrl,
+      projectId,
+      documentId: normalizedDocumentId,
+      publicToken,
+    });
+    const response = await fetchImplementation(url);
+
+    if (!response.ok) {
+      throw new SpritedeckRequestError(response);
+    }
+
+    return new SpritedeckDocument(
+      (await response.json()) as SpritedeckDocumentData,
+    );
+  };
+
   return {
-    async fetchDocumentPreview<TResponse = DocumentPreview>({
+    fetchDocument,
+    async fetchDocumentPreview<TResponse = SpritedeckDocument>({
       documentId,
     }: FetchDocumentPreviewOptions): Promise<TResponse> {
-      const normalizedDocumentId = requireNonEmptyString(
-        documentId,
-        "documentId",
-      );
-      const url = buildDocumentPreviewUrl({
-        apiBaseUrl,
-        projectId,
-        documentId: normalizedDocumentId,
-        publicToken,
-      });
-      const response = await fetchImplementation(url);
-
-      if (!response.ok) {
-        throw new SpritedeckRequestError(response);
-      }
-
-      return new DocumentPreview(
-        (await response.json()) as DocumentPreviewData,
-      ) as TResponse;
+      return (await fetchDocument({ documentId })) as TResponse;
     },
   };
 }

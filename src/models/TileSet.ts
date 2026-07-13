@@ -1,11 +1,13 @@
 export class TileSet {
   readonly id: string;
   readonly url: string;
+  readonly originalSource: string;
   image?: HTMLImageElement;
 
-  constructor(id: string, url: string) {
+  constructor(id: string, url: string, originalSource = url) {
     this.id = id;
     this.url = url;
+    this.originalSource = originalSource;
   }
 
   async loadImage(): Promise<HTMLImageElement> {
