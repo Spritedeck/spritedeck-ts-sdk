@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+  buildDocument,
   createClient,
   DocumentPreview,
   ObjectPlacement,
   Rectangle,
   Room,
+  SpritedeckAssetResolutionError,
+  SpritedeckDocument,
+  SpritedeckExportError,
   SpritedeckRequestError,
   Tile,
   TileSet,
@@ -33,6 +37,22 @@ afterEach(() => {
 });
 
 describe("createClient", () => {
+  test("fetches a Spritedeck document through the preferred API", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ id: "doc", name: "Document" }),
+    );
+    const client = createClient({
+      projectId: "project",
+      publicToken: "token",
+      fetch: fetchMock,
+    });
+
+    const document = await client.fetchDocument({ documentId: "doc" });
+
+    expect(document).toBeInstanceOf(SpritedeckDocument);
+    expect(document).toMatchObject({ id: "doc", name: "Document" });
+  });
+
   test("fetches a document preview using the configured project and token", async () => {
     const preview = {
       id: "doc_ewj4vuye4sbegwb",
@@ -50,6 +70,7 @@ describe("createClient", () => {
     });
 
     expect(result).toBeInstanceOf(DocumentPreview);
+    expect(result).toBeInstanceOf(SpritedeckDocument);
     expect(result).toMatchObject(preview);
     expect(fetchMock).toHaveBeenCalledWith(
       "https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18",
@@ -259,6 +280,116 @@ describe("createClient", () => {
     await expect(
       client.fetchDocumentPreview({ documentId: " " }),
     ).rejects.toThrow("`documentId` must be a non-empty string.");
+  });
+});
+
+describe("buildDocument", () => {
+  const documentExport = {
+    name: "Exported level",
+    tileSets: {
+      terrain: "https://images.spritedeck.com/terrain.png",
+    },
+    tiles: {
+      grass: {
+        tileSet: "terrain",
+        patternType: "Stamp",
+      },
+    },
+    children: [
+      {
+        id: "grass_rect",
+        type: "Rectangle",
+        x: 0,
+        y: 0,
+        w: 16,
+        h: 16,
+        tile: "grass",
+      },
+    ],
+    userData: {
+      music: "forest-theme",
+    },
+  } as const;
+
+  test("builds an exported document with local asset sources", () => {
+    const document = buildDocument({
+      documentJson: documentExport,
+      assets: {
+        terrain: "/assets/terrain.f4a21.png",
+      },
+    });
+
+    expect(document).toBeInstanceOf(SpritedeckDocument);
+    expect(document.tileSets.terrain).toMatchObject({
+      id: "terrain",
+      url: "/assets/terrain.f4a21.png",
+      originalSource: "https://images.spritedeck.com/terrain.png",
+    });
+    expect(document.userData).toEqual({ music: "forest-theme" });
+    expect((document.children[0] as Rectangle).tile).toBe(document.tiles.grass);
+  });
+
+  test("passes stable asset metadata to a resolver", () => {
+    const resolveAsset = vi.fn(() => "/local/terrain.png");
+
+    buildDocument({ documentJson: documentExport, resolveAsset });
+
+    expect(resolveAsset).toHaveBeenCalledWith({
+      id: "terrain",
+      type: "tileSet",
+      originalSource: "https://images.spritedeck.com/terrain.png",
+    });
+  });
+
+  test("does not fall back to remote sources for missing local assets", () => {
+    expect(() => buildDocument({ documentJson: documentExport })).toThrow(
+      SpritedeckAssetResolutionError,
+    );
+    expect(() => buildDocument({ documentJson: documentExport })).toThrow(
+      'No local source was provided for tile set "terrain".',
+    );
+  });
+
+  test("accepts the direct export shape without an ID or format version", () => {
+    const document = buildDocument({
+      documentJson: documentExport,
+      assets: { terrain: "/terrain.png" },
+    });
+
+    expect(document.id).toBeUndefined();
+    expect(document.name).toBe("Exported level");
+  });
+
+  test("rejects values that are not document objects", () => {
+    expect(() => buildDocument({ documentJson: null, assets: {} })).toThrow(
+      SpritedeckExportError,
+    );
+  });
+
+  test("rejects broken tile references", () => {
+    const invalidExport = {
+      ...documentExport,
+      children: [
+        {
+          id: "broken_rect",
+          type: "Rectangle",
+          x: 0,
+          y: 0,
+          w: 16,
+          h: 16,
+          tile: "missing",
+        },
+      ],
+    };
+
+    expect(() =>
+      buildDocument({
+        documentJson: invalidExport,
+        assets: { terrain: "/terrain.png" },
+      }),
+    ).toThrow(
+      'Invalid Spritedeck export: rectangle "broken_rect" references missing tile "missing".',
+    );
   });
 });
 
