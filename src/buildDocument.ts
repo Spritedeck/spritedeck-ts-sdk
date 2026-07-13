@@ -4,13 +4,6 @@ import {
   type SpritedeckDocumentData,
 } from "./models";
 
-export const SPRITEDECK_EXPORT_FORMAT_VERSION = 1 as const;
-
-export interface SpritedeckDocumentExport {
-  formatVersion: typeof SPRITEDECK_EXPORT_FORMAT_VERSION;
-  document: SpritedeckDocumentData;
-}
-
 export interface SpritedeckAsset {
   id: string;
   type: "tileSet";
@@ -54,8 +47,7 @@ export function buildDocument({
     );
   }
 
-  const documentExport = parseDocumentExport(documentJson);
-  const data = documentExport.document;
+  const data = parseDocumentExport(documentJson);
   validateDocumentData(data);
 
   const resolver: SpritedeckAssetResolver =
@@ -84,45 +76,33 @@ export function buildDocument({
   return new SpritedeckDocument(data, { tileSetSources });
 }
 
-function parseDocumentExport(value: unknown): SpritedeckDocumentExport {
+function parseDocumentExport(value: unknown): SpritedeckDocumentData {
   if (!isRecord(value)) {
     throw new SpritedeckExportError("expected an object.");
   }
-  if (value.formatVersion !== SPRITEDECK_EXPORT_FORMAT_VERSION) {
-    throw new SpritedeckExportError(
-      `unsupported format version ${JSON.stringify(value.formatVersion)}; re-export this document from Spritedeck.`,
-    );
-  }
-  if (!isRecord(value.document)) {
-    throw new SpritedeckExportError("`document` must be an object.");
-  }
-  return value as unknown as SpritedeckDocumentExport;
+  return value as unknown as SpritedeckDocumentData;
 }
 
 function validateDocumentData(data: SpritedeckDocumentData): void {
-  if (!isNonEmptyString(data.id)) {
-    throw new SpritedeckExportError(
-      "`document.id` must be a non-empty string.",
-    );
+  if (data.id !== undefined && !isNonEmptyString(data.id)) {
+    throw new SpritedeckExportError("`id` must be a non-empty string.");
   }
   if (!isNonEmptyString(data.name)) {
-    throw new SpritedeckExportError(
-      "`document.name` must be a non-empty string.",
-    );
+    throw new SpritedeckExportError("`name` must be a non-empty string.");
   }
   if (data.tileSets !== undefined && !isStringRecord(data.tileSets)) {
     throw new SpritedeckExportError(
-      "`document.tileSets` must map asset IDs to source strings.",
+      "`tileSets` must map asset IDs to source strings.",
     );
   }
   if (data.tiles !== undefined && !isRecord(data.tiles)) {
-    throw new SpritedeckExportError("`document.tiles` must be an object.");
+    throw new SpritedeckExportError("`tiles` must be an object.");
   }
   if (data.children !== undefined && !Array.isArray(data.children)) {
-    throw new SpritedeckExportError("`document.children` must be an array.");
+    throw new SpritedeckExportError("`children` must be an array.");
   }
   if (data.userData !== undefined && !isRecord(data.userData)) {
-    throw new SpritedeckExportError("`document.userData` must be an object.");
+    throw new SpritedeckExportError("`userData` must be an object.");
   }
 
   for (const [tileId, tile] of Object.entries(data.tiles ?? {})) {

@@ -285,33 +285,29 @@ describe("createClient", () => {
 
 describe("buildDocument", () => {
   const documentExport = {
-    formatVersion: 1,
-    document: {
-      id: "doc_exported",
-      name: "Exported level",
-      tileSets: {
-        terrain: "https://images.spritedeck.com/terrain.png",
+    name: "Exported level",
+    tileSets: {
+      terrain: "https://images.spritedeck.com/terrain.png",
+    },
+    tiles: {
+      grass: {
+        tileSet: "terrain",
+        patternType: "Stamp",
       },
-      tiles: {
-        grass: {
-          tileSet: "terrain",
-          patternType: "Stamp",
-        },
+    },
+    children: [
+      {
+        id: "grass_rect",
+        type: "Rectangle",
+        x: 0,
+        y: 0,
+        w: 16,
+        h: 16,
+        tile: "grass",
       },
-      children: [
-        {
-          id: "grass_rect",
-          type: "Rectangle",
-          x: 0,
-          y: 0,
-          w: 16,
-          h: 16,
-          tile: "grass",
-        },
-      ],
-      userData: {
-        music: "forest-theme",
-      },
+    ],
+    userData: {
+      music: "forest-theme",
     },
   } as const;
 
@@ -354,32 +350,36 @@ describe("buildDocument", () => {
     );
   });
 
-  test("rejects unsupported export versions", () => {
-    expect(() =>
-      buildDocument({
-        documentJson: { ...documentExport, formatVersion: 2 },
-        assets: { terrain: "/terrain.png" },
-      }),
-    ).toThrow(SpritedeckExportError);
+  test("accepts the direct export shape without an ID or format version", () => {
+    const document = buildDocument({
+      documentJson: documentExport,
+      assets: { terrain: "/terrain.png" },
+    });
+
+    expect(document.id).toBeUndefined();
+    expect(document.name).toBe("Exported level");
+  });
+
+  test("rejects values that are not document objects", () => {
+    expect(() => buildDocument({ documentJson: null, assets: {} })).toThrow(
+      SpritedeckExportError,
+    );
   });
 
   test("rejects broken tile references", () => {
     const invalidExport = {
       ...documentExport,
-      document: {
-        ...documentExport.document,
-        children: [
-          {
-            id: "broken_rect",
-            type: "Rectangle",
-            x: 0,
-            y: 0,
-            w: 16,
-            h: 16,
-            tile: "missing",
-          },
-        ],
-      },
+      children: [
+        {
+          id: "broken_rect",
+          type: "Rectangle",
+          x: 0,
+          y: 0,
+          w: 16,
+          h: 16,
+          tile: "missing",
+        },
+      ],
     };
 
     expect(() =>

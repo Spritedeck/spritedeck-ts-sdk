@@ -7,7 +7,7 @@ import { Tile, type TileData } from "./Tile";
 import { TileSet } from "./TileSet";
 
 export interface SpritedeckDocumentData {
-  id: string;
+  id?: string;
   name: string;
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
@@ -21,7 +21,7 @@ export interface SpritedeckDocumentOptions {
 }
 
 export class SpritedeckDocument {
-  readonly id: string;
+  readonly id?: string;
   readonly name: string;
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;

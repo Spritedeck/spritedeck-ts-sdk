@@ -47,17 +47,13 @@ aliases for compatibility.
 ## Exported documents
 
 Use `buildDocument` with an exported document snapshot for a deterministic,
-local-only production build. An export has a versioned envelope:
+local-only production build. Pass the exported document object directly:
 
 ```json
 {
-  "formatVersion": 1,
-  "document": {
-    "id": "doc_ewj4vuye4sbegwb",
-    "name": "Forest",
-    "tileSets": {
-      "terrain": "https://images.spritedeck.com/terrain.png"
-    }
+  "name": "Forest",
+  "tileSets": {
+    "terrain": "https://images.spritedeck.com/terrain.png"
   }
 }
 ```
@@ -160,7 +156,7 @@ interface SpritedeckClient {
 
 ```ts
 interface SpritedeckDocumentData {
-  id: string;
+  id?: string;
   name: string;
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
@@ -170,7 +166,7 @@ interface SpritedeckDocumentData {
 }
 
 class SpritedeckDocument {
-  readonly id: string;
+  readonly id?: string;
   readonly name: string;
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
