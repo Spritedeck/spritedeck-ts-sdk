@@ -1,5 +1,5 @@
 export * from "./DocumentChild";
-export * from "./DocumentPreview";
+export * from "./SpritedeckDocument";
 export * from "./ObjectPlacement";
 export * from "./Path";
 export * from "./Rectangle";
