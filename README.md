@@ -44,6 +44,59 @@ for (const child of document.children) {
 `fetchDocumentPreview` and `DocumentPreview` remain available as deprecated
 aliases for compatibility.
 
+### Iframe live preview
+
+When a game is loaded inside an iframe with
+`?sd_sdk_livepreview=true`, `fetchDocument` automatically waits for its
+document to be posted by the parent page instead of calling the Spritedeck API.
+The game does not need API credentials or special message-handling code:
+
+```ts
+import { createClient } from "spritedeck";
+
+const document = await createClient().fetchDocument();
+```
+
+The client registers its message listener and then posts this readiness message
+to the parent:
+
+```ts
+{
+  type: "Spritedeck_PreviewReady";
+}
+```
+
+The parent can respond with the exported document object directly:
+
+```ts
+gameIframe.contentWindow?.postMessage(documentExport, gameOrigin);
+```
+
+It can also use a typed envelope:
+
+```ts
+gameIframe.contentWindow?.postMessage(
+  {
+    type: "Spritedeck_PreviewContent",
+    data: documentExport,
+  },
+  gameOrigin,
+);
+```
+
+Messages must come from the parent window and a trusted origin. By default, the
+client trusts `http://localhost:3000` and `https://spritedeck.com`. Configure a
+custom preview host when necessary:
+
+```ts
+const client = createClient({
+  livePreviewOrigins: ["https://preview.example.com"],
+});
+```
+
+Without the URL flag, `fetchDocument` uses the API as usual and requires
+`projectId`, `publicToken`, and `documentId`.
+
 ## Exported documents
 
 Use `buildDocument` with an exported document snapshot for a deterministic,
@@ -129,22 +182,23 @@ and client helper types from the root module.
 type FetchLike = typeof fetch;
 
 interface CreateClientOptions {
-  projectId: string;
-  publicToken: string;
+  projectId?: string;
+  publicToken?: string;
   apiBaseUrl?: string;
   fetch?: FetchLike;
+  livePreviewOrigins?: readonly string[];
 }
 
 interface FetchDocumentOptions {
-  documentId: string;
+  documentId?: string;
 }
 
 interface SpritedeckClient {
-  fetchDocument(options: FetchDocumentOptions): Promise<SpritedeckDocument>;
+  fetchDocument(options?: FetchDocumentOptions): Promise<SpritedeckDocument>;
 
   /** @deprecated Use fetchDocument. */
   fetchDocumentPreview<TResponse = SpritedeckDocument>(
-    options: FetchDocumentOptions,
+    options?: FetchDocumentOptions,
   ): Promise<TResponse>;
 }
 ```
