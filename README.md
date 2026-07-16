@@ -293,6 +293,7 @@ interface ObjectPlacementData {
   x: number;
   y: number;
   events?: SpritedeckEvent[];
+  customProperties?: Record<string, unknown>;
 }
 
 class ObjectPlacement {
@@ -303,6 +304,7 @@ class ObjectPlacement {
   readonly x: number;
   readonly y: number;
   readonly events: SpritedeckEvent[];
+  readonly customProperties: Record<string, unknown>;
 }
 
 interface PathData {

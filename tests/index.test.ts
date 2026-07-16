@@ -117,6 +117,11 @@ describe("createClient", () => {
               variant: "otv_ng9qawb5dlslw23",
               x: 128,
               y: 64,
+              customProperties: {
+                text: "Hello there from Spritedeck",
+                width: "300",
+                enabled: true,
+              },
               events: [
                 {
                   requirements: [],
@@ -207,6 +212,11 @@ describe("createClient", () => {
       variantId: "otv_ng9qawb5dlslw23",
       x: 128,
       y: 64,
+      customProperties: {
+        text: "Hello there from Spritedeck",
+        width: "300",
+        enabled: true,
+      },
       events: [
         {
           requirements: [],
@@ -228,6 +238,18 @@ describe("createClient", () => {
         },
       ],
     });
+  });
+
+  test("defaults omitted object custom properties to an empty object", () => {
+    const objectPlacement = new ObjectPlacement({
+      id: "object_without_custom_properties",
+      type: "Object",
+      objectType: "ot_default",
+      x: 0,
+      y: 0,
+    });
+
+    expect(objectPlacement.customProperties).toEqual({});
   });
 
   test("supports an alternate API base URL", async () => {
