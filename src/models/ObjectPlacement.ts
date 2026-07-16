@@ -23,6 +23,7 @@ export interface ObjectPlacementData {
   x: number;
   y: number;
   events?: SpritedeckEvent[];
+  customProperties?: Record<string, unknown>;
 }
 
 export class ObjectPlacement {
@@ -33,6 +34,7 @@ export class ObjectPlacement {
   readonly x: number;
   readonly y: number;
   readonly events: SpritedeckEvent[];
+  readonly customProperties: Record<string, unknown>;
 
   constructor(data: ObjectPlacementData) {
     this.id = data.id;
@@ -41,5 +43,6 @@ export class ObjectPlacement {
     this.x = data.x;
     this.y = data.y;
     this.events = data.events ?? [];
+    this.customProperties = data.customProperties ?? {};
   }
 }
