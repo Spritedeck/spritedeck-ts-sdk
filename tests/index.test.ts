@@ -267,9 +267,15 @@ describe("createClient", () => {
   });
 
   test("requires IDs and tokens to be non-empty strings", async () => {
-    expect(() =>
-      createClient({ projectId: "", publicToken: "token", fetch: vi.fn() }),
-    ).toThrow("`projectId` must be a non-empty string.");
+    const invalidClient = createClient({
+      projectId: "",
+      publicToken: "token",
+      fetch: vi.fn(),
+    });
+
+    await expect(
+      invalidClient.fetchDocument({ documentId: "document" }),
+    ).rejects.toThrow("`projectId` must be a non-empty string.");
 
     const client = createClient({
       projectId: "project",
@@ -280,6 +286,150 @@ describe("createClient", () => {
     await expect(
       client.fetchDocumentPreview({ documentId: " " }),
     ).rejects.toThrow("`documentId` must be a non-empty string.");
+  });
+
+  test("loads iframe live-preview content without API credentials or a network request", async () => {
+    const previewWindow = createPreviewWindow({
+      search: "?sd_sdk_livepreview=true",
+      referrer: "https://spritedeck.com/editor",
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("window", previewWindow.window);
+
+    const documentPromise = createClient({ fetch: fetchMock }).fetchDocument();
+
+    expect(previewWindow.parent.postMessage).toHaveBeenCalledWith(
+      { type: "Spritedeck_PreviewReady" },
+      "https://spritedeck.com",
+    );
+
+    previewWindow.dispatchMessage({
+      origin: "https://spritedeck.com",
+      source: previewWindow.parent,
+      data: {
+        id: "iframe-document",
+        name: "Iframe document",
+        tileSets: {
+          terrain: "https://images.spritedeck.com/terrain.png",
+        },
+      },
+    });
+
+    const document = await documentPromise;
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document).toBeInstanceOf(SpritedeckDocument);
+    expect(document).toMatchObject({
+      id: "iframe-document",
+      name: "Iframe document",
+    });
+    expect(document.tileSets.terrain).toMatchObject({
+      url: "https://images.spritedeck.com/terrain.png",
+      originalSource: "https://images.spritedeck.com/terrain.png",
+    });
+    expect(previewWindow.listenerCount()).toBe(0);
+  });
+
+  test("ignores iframe messages from untrusted origins and other windows", async () => {
+    const previewWindow = createPreviewWindow({
+      search: "?sd_sdk_livepreview=true",
+      referrer: "",
+    });
+    vi.stubGlobal("window", previewWindow.window);
+
+    const documentPromise = createClient().fetchDocument();
+
+    previewWindow.dispatchMessage({
+      origin: "https://attacker.example",
+      source: previewWindow.parent,
+      data: { name: "Untrusted document" },
+    });
+    previewWindow.dispatchMessage({
+      origin: "https://spritedeck.com",
+      source: {},
+      data: { name: "Wrong source" },
+    });
+
+    expect(previewWindow.listenerCount()).toBe(1);
+
+    previewWindow.dispatchMessage({
+      origin: "https://spritedeck.com",
+      source: previewWindow.parent,
+      data: {
+        type: "Spritedeck_PreviewContent",
+        data: { name: "Trusted document" },
+      },
+    });
+
+    await expect(documentPromise).resolves.toMatchObject({
+      name: "Trusted document",
+    });
+    expect(previewWindow.listenerCount()).toBe(0);
+  });
+
+  test("supports custom iframe live-preview origins", async () => {
+    const previewWindow = createPreviewWindow({
+      search: "?sd_sdk_livepreview=true",
+      referrer: "https://preview.example.com/editor",
+    });
+    vi.stubGlobal("window", previewWindow.window);
+
+    const documentPromise = createClient({
+      livePreviewOrigins: ["https://preview.example.com"],
+    }).fetchDocument();
+
+    previewWindow.dispatchMessage({
+      origin: "https://preview.example.com",
+      source: previewWindow.parent,
+      data: { name: "Custom preview host" },
+    });
+
+    await expect(documentPromise).resolves.toMatchObject({
+      name: "Custom preview host",
+    });
+  });
+
+  test("rejects invalid typed iframe content and removes its listener", async () => {
+    const previewWindow = createPreviewWindow({
+      search: "?sd_sdk_livepreview=true",
+      referrer: "https://spritedeck.com/editor",
+    });
+    vi.stubGlobal("window", previewWindow.window);
+
+    const documentPromise = createClient().fetchDocument();
+
+    previewWindow.dispatchMessage({
+      origin: "https://spritedeck.com",
+      source: previewWindow.parent,
+      data: {
+        type: "Spritedeck_PreviewContent",
+        data: null,
+      },
+    });
+
+    await expect(documentPromise).rejects.toBeInstanceOf(SpritedeckExportError);
+    expect(previewWindow.listenerCount()).toBe(0);
+  });
+
+  test("uses the API when the iframe live-preview flag is not enabled", async () => {
+    const previewWindow = createPreviewWindow({
+      search: "",
+      referrer: "https://spritedeck.com/editor",
+    });
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ id: "api-document", name: "API document" }),
+    );
+    vi.stubGlobal("window", previewWindow.window);
+
+    const document = await createClient({
+      projectId: "project",
+      publicToken: "token",
+      fetch: fetchMock,
+    }).fetchDocument({ documentId: "api-document" });
+
+    expect(document.id).toBe("api-document");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(previewWindow.parent.postMessage).not.toHaveBeenCalled();
   });
 });
 
@@ -686,6 +836,53 @@ function jsonResponse(data: unknown): Response {
   return new Response(JSON.stringify(data), {
     headers: { "content-type": "application/json" },
   });
+}
+
+function createPreviewWindow({
+  search,
+  referrer,
+}: {
+  search: string;
+  referrer: string;
+}) {
+  const messageListeners = new Set<(event: MessageEvent<unknown>) => void>();
+  const parent = {
+    postMessage: vi.fn(),
+  };
+  const previewWindow = {
+    parent,
+    location: { search },
+    document: { referrer },
+    addEventListener(
+      type: string,
+      listener: (event: MessageEvent<unknown>) => void,
+    ) {
+      if (type === "message") {
+        messageListeners.add(listener);
+      }
+    },
+    removeEventListener(
+      type: string,
+      listener: (event: MessageEvent<unknown>) => void,
+    ) {
+      if (type === "message") {
+        messageListeners.delete(listener);
+      }
+    },
+  };
+
+  return {
+    window: previewWindow as unknown as Window & typeof globalThis,
+    parent,
+    dispatchMessage(event: { origin: string; source: unknown; data: unknown }) {
+      for (const listener of messageListeners) {
+        listener(event as MessageEvent<unknown>);
+      }
+    },
+    listenerCount() {
+      return messageListeners.size;
+    },
+  };
 }
 
 function createExpectedInstruction(
