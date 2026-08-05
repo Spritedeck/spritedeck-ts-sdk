@@ -14,6 +14,7 @@ export type DocumentChild = Room | Rectangle | ObjectPlacement | Path;
 
 export interface HydrationContext {
   tiles: Record<string, Tile>;
+  tileSets?: Record<string, import("./TileSet").TileSet>;
 }
 
 export function createDocumentChild(

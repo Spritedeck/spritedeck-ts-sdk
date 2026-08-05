@@ -41,6 +41,47 @@ for (const child of document.children) {
 }
 ```
 
+### Rendering a document
+
+`getRenderPlan()` returns the document's entities in back-to-front draw order.
+It applies document layers, layer visibility, Room traversal, stamps, and marker
+placement so renderers do not need to reproduce Spritedeck's ordering rules:
+
+```ts
+await document.loadAssets();
+
+for (const item of document.getRenderPlan()) {
+  for (const group of item.renderData) {
+    for (const destination of group.dests) {
+      context.drawImage(group.image, ...group.source, ...destination);
+    }
+  }
+
+  if (item.phase === "layer" && item.renderData.length === 0) {
+    // Render semantic entities such as Objects and Paths in your game.
+    renderGameEntity(item.entity);
+  }
+
+  if (item.phase === "marker") {
+    renderMarker(item.entity);
+  }
+}
+```
+
+The exported `layers` array is ordered top-to-bottom, so the SDK processes it
+in reverse. Within each layer, direct document children render first, followed
+by each Room's children. Every parent array retains its existing child order.
+Hidden layers are omitted. Missing or invalid layer IDs resolve to the layer
+named `Default Layer`, or to the first layer when no named default exists.
+
+Room frames and Room stamps render after all document layers. Markers render
+after Rooms. Guides, selection UI, and collaboration cursors are editor-owned
+overlays and are not currently included in document snapshots.
+
+Rectangle stamps render after the Rectangle's base tile. Stamp positions are
+relative to their owning Rectangle or Room and are converted to document-space
+destinations by the SDK.
+
 `fetchDocumentPreview` and `DocumentPreview` remain available as deprecated
 aliases for compatibility.
 
@@ -214,6 +255,8 @@ interface SpritedeckDocumentData {
   name: string;
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
+  layerOrder?: "top-to-bottom";
+  layers?: DocumentLayerData[];
   markers?: unknown[];
   children?: DocumentChildData[];
   userData?: Record<string, unknown>;
@@ -224,11 +267,14 @@ class SpritedeckDocument {
   readonly name: string;
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
+  readonly layerOrder: "top-to-bottom";
+  readonly layers: DocumentLayer[];
   readonly markers: unknown[];
   readonly children: DocumentChild[];
   readonly userData: Record<string, unknown>;
 
   loadAssets(): Promise<void>;
+  getRenderPlan(): RenderPlanItem[];
 }
 ```
 

@@ -22,6 +22,7 @@ export interface ObjectPlacementData {
   variant?: string | null;
   x: number;
   y: number;
+  layerId?: string;
   events?: SpritedeckEvent[];
   customProperties?: Record<string, unknown>;
 }
@@ -33,6 +34,7 @@ export class ObjectPlacement {
   readonly variantId: string | null;
   readonly x: number;
   readonly y: number;
+  readonly layerId?: string;
   readonly events: SpritedeckEvent[];
   readonly customProperties: Record<string, unknown>;
 
@@ -42,6 +44,7 @@ export class ObjectPlacement {
     this.variantId = data.variant ?? null;
     this.x = data.x;
     this.y = data.y;
+    this.layerId = data.layerId;
     this.events = data.events ?? [];
     this.customProperties = data.customProperties ?? {};
   }

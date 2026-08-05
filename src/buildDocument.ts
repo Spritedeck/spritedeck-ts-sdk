@@ -98,6 +98,12 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
   if (data.tiles !== undefined && !isRecord(data.tiles)) {
     throw new SpritedeckExportError("`tiles` must be an object.");
   }
+  if (data.layerOrder !== undefined && data.layerOrder !== "top-to-bottom") {
+    throw new SpritedeckExportError('`layerOrder` must be "top-to-bottom".');
+  }
+  if (data.layers !== undefined && !Array.isArray(data.layers)) {
+    throw new SpritedeckExportError("`layers` must be an array.");
+  }
   if (data.children !== undefined && !Array.isArray(data.children)) {
     throw new SpritedeckExportError("`children` must be an array.");
   }
@@ -118,12 +124,35 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
     }
   }
 
-  validateChildren(data.children ?? [], data.tiles ?? {});
+  const layerIds = new Set<string>();
+  for (const layer of data.layers ?? []) {
+    if (
+      !isRecord(layer) ||
+      !isNonEmptyString(layer.id) ||
+      !isNonEmptyString(layer.name)
+    ) {
+      throw new SpritedeckExportError(
+        "every layer must have a non-empty ID and name.",
+      );
+    }
+    if (layerIds.has(layer.id)) {
+      throw new SpritedeckExportError(`duplicate layer ID "${layer.id}".`);
+    }
+    if (layer.isVisible !== undefined && typeof layer.isVisible !== "boolean") {
+      throw new SpritedeckExportError(
+        `layer "${layer.id}" visibility must be a boolean.`,
+      );
+    }
+    layerIds.add(layer.id);
+  }
+
+  validateChildren(data.children ?? [], data.tiles ?? {}, data.tileSets ?? {});
 }
 
 function validateChildren(
   children: DocumentChildData[],
   tiles: NonNullable<SpritedeckDocumentData["tiles"]>,
+  tileSets: NonNullable<SpritedeckDocumentData["tileSets"]>,
 ): void {
   for (const child of children) {
     if (!isRecord(child) || !isNonEmptyString(child.id)) {
@@ -146,13 +175,31 @@ function validateChildren(
         );
       }
     }
+    if (child.type === "Rectangle" || child.type === "Room") {
+      if (child.stamps !== undefined && !Array.isArray(child.stamps)) {
+        throw new SpritedeckExportError(
+          `${child.type.toLowerCase()} "${child.id}" stamps must be an array.`,
+        );
+      }
+      for (const stamp of child.stamps ?? []) {
+        if (
+          !isRecord(stamp) ||
+          !isNonEmptyString(stamp.tileSet) ||
+          !(stamp.tileSet in tileSets)
+        ) {
+          throw new SpritedeckExportError(
+            `${child.type.toLowerCase()} "${child.id}" stamp references a missing tile set.`,
+          );
+        }
+      }
+    }
     if (child.type === "Room") {
       if (child.children !== undefined && !Array.isArray(child.children)) {
         throw new SpritedeckExportError(
           `room "${child.id}" children must be an array.`,
         );
       }
-      validateChildren(child.children ?? [], tiles);
+      validateChildren(child.children ?? [], tiles, tileSets);
     }
   }
 }
