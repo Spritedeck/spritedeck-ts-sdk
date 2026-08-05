@@ -4,6 +4,8 @@ import {
   type DocumentChildData,
   type HydrationContext,
 } from "./DocumentChild";
+import { Stamp, type StampData } from "./Stamp";
+import type { RenderData } from "./Rectangle";
 
 export interface RoomData {
   id: string;
@@ -13,6 +15,7 @@ export interface RoomData {
   y?: number;
   w?: number;
   h?: number;
+  stamps?: StampData[];
   children?: DocumentChildData[];
 }
 
@@ -25,6 +28,7 @@ export class Room {
   readonly width?: number;
   readonly height?: number;
   readonly children: DocumentChild[];
+  readonly stamps: Stamp[];
 
   constructor(data: RoomData, context: HydrationContext) {
     this.id = data.id;
@@ -33,8 +37,17 @@ export class Room {
     this.y = data.y;
     this.width = data.w;
     this.height = data.h;
+    this.stamps = (data.stamps ?? []).map(
+      (stamp) => new Stamp(stamp, context.tileSets ?? {}),
+    );
     this.children = (data.children ?? []).map((child) =>
       createDocumentChild(child, context),
+    );
+  }
+
+  getRenderData(): RenderData[] {
+    return this.stamps.flatMap((stamp) =>
+      stamp.getRenderData(this.x ?? 0, this.y ?? 0),
     );
   }
 }

@@ -6,6 +6,7 @@ import type {
   TileFrameLayerData,
   TileSourceData,
 } from "./Tile";
+import { Stamp, type StampData } from "./Stamp";
 
 export type RenderRect = [x: number, y: number, width: number, height: number];
 
@@ -31,6 +32,9 @@ export interface RectangleData {
   w: number;
   h: number;
   tile?: string;
+  layerId?: string;
+  background?: string;
+  stamps?: StampData[];
 }
 
 export class Rectangle {
@@ -41,6 +45,9 @@ export class Rectangle {
   readonly width: number;
   readonly height: number;
   readonly tile?: Tile;
+  readonly layerId?: string;
+  readonly background?: string;
+  readonly stamps: Stamp[];
 
   constructor(data: RectangleData, context: HydrationContext) {
     this.id = data.id;
@@ -49,10 +56,22 @@ export class Rectangle {
     this.width = data.w;
     this.height = data.h;
     this.tile = data.tile ? context.tiles[data.tile] : undefined;
+    this.layerId = data.layerId;
+    this.background = data.background;
+    this.stamps = (data.stamps ?? []).map(
+      (stamp) => new Stamp(stamp, context.tileSets ?? {}),
+    );
   }
 
   getRenderData(): RenderData[] {
-    return groupRenderData(this.getRenderInstructions());
+    return [
+      ...groupRenderData(this.getRenderInstructions()),
+      ...this.getStampRenderData(),
+    ];
+  }
+
+  getStampRenderData(): RenderData[] {
+    return this.stamps.flatMap((stamp) => stamp.getRenderData(this.x, this.y));
   }
 
   private getRenderInstructions(): RenderInstruction[] {
@@ -66,7 +85,12 @@ export class Rectangle {
 
     switch (patternType) {
       case "NineSlice":
-        return getNineSliceInstructions(this, this.tile.frames, image, imageUrl);
+        return getNineSliceInstructions(
+          this,
+          this.tile.frames,
+          image,
+          imageUrl,
+        );
       case "VerticalThree":
         return getVerticalThreeInstructions(
           this,

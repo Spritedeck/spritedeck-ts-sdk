@@ -5,12 +5,46 @@ import {
 } from "./DocumentChild";
 import { Tile, type TileData } from "./Tile";
 import { TileSet } from "./TileSet";
+import { DocumentLayer, type DocumentLayerData } from "./DocumentLayer";
+import { Rectangle, type RenderData } from "./Rectangle";
+import { Room } from "./Room";
+
+export type LayerOrder = "top-to-bottom";
+
+export interface LayerRenderPlanItem {
+  phase: "layer";
+  layer: DocumentLayer;
+  entity: Exclude<DocumentChild, Room>;
+  parent: SpritedeckDocument | Room;
+  renderData: RenderData[];
+}
+
+export interface RoomRenderPlanItem {
+  phase: "room";
+  entity: Room;
+  parent: SpritedeckDocument;
+  renderData: RenderData[];
+}
+
+export interface MarkerRenderPlanItem {
+  phase: "marker";
+  entity: unknown;
+  parent: SpritedeckDocument;
+  renderData: [];
+}
+
+export type RenderPlanItem =
+  | LayerRenderPlanItem
+  | RoomRenderPlanItem
+  | MarkerRenderPlanItem;
 
 export interface SpritedeckDocumentData {
   id?: string;
   name: string;
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
+  layerOrder?: LayerOrder;
+  layers?: DocumentLayerData[];
   markers?: unknown[];
   children?: DocumentChildData[];
   userData?: Record<string, unknown>;
@@ -25,6 +59,8 @@ export class SpritedeckDocument {
   readonly name: string;
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
+  readonly layerOrder: LayerOrder;
+  readonly layers: DocumentLayer[];
   readonly markers: unknown[];
   readonly children: DocumentChild[];
   readonly userData: Record<string, unknown>;
@@ -51,9 +87,24 @@ export class SpritedeckDocument {
         new Tile(id, tile, this.tileSets),
       ]),
     );
+    this.layerOrder = data.layerOrder ?? "top-to-bottom";
+    this.layers = (
+      data.layers?.length
+        ? data.layers
+        : [
+            {
+              id: "__default__",
+              name: "Default Layer",
+              isVisible: true,
+            },
+          ]
+    ).map((layer) => new DocumentLayer(layer));
     this.markers = data.markers ?? [];
     this.children = (data.children ?? []).map((child) =>
-      createDocumentChild(child, { tiles: this.tiles }),
+      createDocumentChild(child, {
+        tiles: this.tiles,
+        tileSets: this.tileSets,
+      }),
     );
     this.userData = data.userData ?? {};
   }
@@ -61,6 +112,73 @@ export class SpritedeckDocument {
   async loadAssets(): Promise<void> {
     await Promise.all(
       Object.values(this.tileSets).map((tileSet) => tileSet.loadImage()),
+    );
+  }
+
+  getRenderPlan(): RenderPlanItem[] {
+    const plan: RenderPlanItem[] = [];
+    const rooms = this.children.filter(
+      (child): child is Room => child instanceof Room,
+    );
+
+    for (const layer of [...this.layers].reverse()) {
+      if (!layer.isVisible) {
+        continue;
+      }
+
+      this.appendLayerChildren(plan, this.children, this, layer);
+      for (const room of rooms) {
+        this.appendLayerChildren(plan, room.children, room, layer);
+      }
+    }
+
+    for (const room of rooms) {
+      plan.push({
+        phase: "room",
+        entity: room,
+        parent: this,
+        renderData: room.getRenderData(),
+      });
+    }
+
+    for (const marker of this.markers) {
+      plan.push({
+        phase: "marker",
+        entity: marker,
+        parent: this,
+        renderData: [],
+      });
+    }
+
+    return plan;
+  }
+
+  private appendLayerChildren(
+    plan: RenderPlanItem[],
+    children: DocumentChild[],
+    parent: SpritedeckDocument | Room,
+    layer: DocumentLayer,
+  ): void {
+    for (const child of children) {
+      if (child instanceof Room || this.getLayer(child.layerId) !== layer) {
+        continue;
+      }
+
+      plan.push({
+        phase: "layer",
+        layer,
+        entity: child,
+        parent,
+        renderData: child instanceof Rectangle ? child.getRenderData() : [],
+      });
+    }
+  }
+
+  private getLayer(layerId: string | undefined): DocumentLayer {
+    return (
+      this.layers.find((layer) => layer.id === layerId) ??
+      this.layers.find((layer) => layer.name === "Default Layer") ??
+      this.layers[0]!
     );
   }
 }

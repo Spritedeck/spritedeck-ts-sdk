@@ -854,6 +854,186 @@ describe("Rectangle#getRenderData", () => {
   });
 });
 
+describe("SpritedeckDocument#getRenderPlan", () => {
+  test("renders visible layers bottom-to-top across document and Room children", () => {
+    const document = new SpritedeckDocument({
+      name: "Layered document",
+      layers: [
+        { id: "top", name: "Top", isVisible: true },
+        { id: "default", name: "Default Layer", isVisible: true },
+        { id: "hidden", name: "Hidden", isVisible: false },
+        { id: "bottom", name: "Bottom", isVisible: true },
+      ],
+      markers: [{ id: "marker" }],
+      children: [
+        rectangleData("document-top-1", "top"),
+        rectangleData("document-bottom", "bottom"),
+        rectangleData("document-top-2", "top"),
+        rectangleData("document-hidden", "hidden"),
+        {
+          id: "room-1",
+          type: "Room",
+          children: [
+            rectangleData("room-1-top-1", "top"),
+            rectangleData("room-1-bottom", "bottom"),
+            rectangleData("room-1-top-2", "top"),
+          ],
+        },
+        {
+          id: "room-2",
+          type: "Room",
+          children: [rectangleData("room-2-top", "top")],
+        },
+      ],
+    });
+
+    expect(
+      document
+        .getRenderPlan()
+        .map((item) => [
+          item.phase,
+          "id" in item.entity
+            ? item.entity.id
+            : (item.entity as { id?: string }).id,
+        ]),
+    ).toEqual([
+      ["layer", "document-bottom"],
+      ["layer", "room-1-bottom"],
+      ["layer", "document-top-1"],
+      ["layer", "document-top-2"],
+      ["layer", "room-1-top-1"],
+      ["layer", "room-1-top-2"],
+      ["layer", "room-2-top"],
+      ["room", "room-1"],
+      ["room", "room-2"],
+      ["marker", "marker"],
+    ]);
+  });
+
+  test("assigns missing and invalid layer IDs to the named default layer", () => {
+    const document = new SpritedeckDocument({
+      name: "Fallback layers",
+      layers: [
+        { id: "top", name: "Objects Above Default" },
+        { id: "default", name: "Default Layer" },
+        { id: "bottom", name: "Background" },
+      ],
+      children: [
+        rectangleData("missing-layer"),
+        rectangleData("invalid-layer", "does-not-exist"),
+      ],
+    });
+
+    const layerItems = document
+      .getRenderPlan()
+      .filter((item) => item.phase === "layer");
+
+    expect(layerItems.map((item) => item.entity.id)).toEqual([
+      "missing-layer",
+      "invalid-layer",
+    ]);
+    expect(layerItems.map((item) => item.layer.id)).toEqual([
+      "default",
+      "default",
+    ]);
+  });
+
+  test("supports legacy documents through a synthetic default layer", () => {
+    const document = new SpritedeckDocument({
+      name: "Legacy",
+      children: [rectangleData("legacy")],
+    });
+
+    expect(document.layers).toMatchObject([
+      { id: "__default__", name: "Default Layer", isVisible: true },
+    ]);
+    expect(document.getRenderPlan()[0]).toMatchObject({
+      phase: "layer",
+      layer: { id: "__default__" },
+      entity: { id: "legacy" },
+    });
+  });
+});
+
+describe("Stamp rendering", () => {
+  test("renders Rectangle stamps relative to the Rectangle with clipped edges", () => {
+    const document = new SpritedeckDocument({
+      name: "Stamp document",
+      tileSets: { terrain: "/terrain.png" },
+      children: [
+        {
+          ...rectangleData("stamped"),
+          x: 100,
+          y: 200,
+          stamps: [
+            {
+              tileSet: "terrain",
+              source: { x: 8, y: 16, w: 8, h: 8 },
+              w: 12,
+              h: 10,
+              positions: [{ x: 4, y: 6 }],
+            },
+          ],
+        },
+      ],
+    });
+    document.tileSets.terrain.image = testTileSetImage;
+    const rectangle = document.children[0] as Rectangle;
+
+    expect(rectangle.getRenderData()).toMatchObject([
+      { source: [8, 16, 8, 8], dests: [[104, 206, 8, 8]] },
+      { source: [8, 16, 4, 8], dests: [[112, 206, 4, 8]] },
+      { source: [8, 16, 8, 2], dests: [[104, 214, 8, 2]] },
+      { source: [8, 16, 4, 2], dests: [[112, 214, 4, 2]] },
+    ]);
+  });
+
+  test("places Room stamps in the post-layer Room phase", () => {
+    const document = new SpritedeckDocument({
+      name: "Room stamp document",
+      tileSets: { terrain: "/terrain.png" },
+      children: [
+        {
+          id: "room",
+          type: "Room",
+          x: 20,
+          y: 30,
+          stamps: [
+            {
+              tileSet: "terrain",
+              source: { x: 0, y: 0, w: 8, h: 8 },
+              w: 8,
+              h: 8,
+              positions: [{ x: 2, y: 3 }],
+            },
+          ],
+        },
+      ],
+    });
+    document.tileSets.terrain.image = testTileSetImage;
+
+    expect(document.getRenderPlan()).toMatchObject([
+      {
+        phase: "room",
+        entity: { id: "room" },
+        renderData: [{ source: [0, 0, 8, 8], dests: [[22, 33, 8, 8]] }],
+      },
+    ]);
+  });
+});
+
+function rectangleData(id: string, layerId?: string) {
+  return {
+    id,
+    type: "Rectangle" as const,
+    layerId,
+    x: 0,
+    y: 0,
+    w: 8,
+    h: 8,
+  };
+}
+
 function jsonResponse(data: unknown): Response {
   return new Response(JSON.stringify(data), {
     headers: { "content-type": "application/json" },
