@@ -188,7 +188,12 @@ describe("createClient", () => {
       height: 240,
     });
 
-    const rectangle = room.children[0];
+    expect(room.children.map((child) => child.id)).toEqual([
+      "object_cua17u5ihexeova",
+      "rect_ibtoef7i09c4q96",
+    ]);
+
+    const rectangle = room.children[1];
     expect(rectangle).toBeInstanceOf(Rectangle);
     expect(rectangle).toMatchObject({
       id: "rect_ibtoef7i09c4q96",
@@ -204,7 +209,7 @@ describe("createClient", () => {
     expect(rectangle.tile).toBe(result.tiles.tile_ezrr9kcs8i4nphv);
     expect(rectangle.tile?.id).toBe("tile_ezrr9kcs8i4nphv");
 
-    const objectPlacement = room.children[1];
+    const objectPlacement = room.children[0];
     expect(objectPlacement).toBeInstanceOf(ObjectPlacement);
     expect(objectPlacement).toMatchObject({
       id: "object_cua17u5ihexeova",
@@ -880,6 +885,37 @@ describe("Rectangle#getRenderData", () => {
   });
 });
 
+describe("SpritedeckDocument child order", () => {
+  test("hydrates document and Room children in back-to-front draw order without mutating input", () => {
+    const children = [
+      rectangleData("character"),
+      {
+        id: "room",
+        type: "Room" as const,
+        children: [rectangleData("ground"), rectangleData("sky")],
+      },
+    ];
+
+    const document = new SpritedeckDocument({
+      name: "Draw order",
+      children,
+    });
+
+    expect(document.children.map((child) => child.id)).toEqual([
+      "room",
+      "character",
+    ]);
+    expect(
+      (document.children[0] as Room).children.map((child) => child.id),
+    ).toEqual(["sky", "ground"]);
+    expect(children.map((child) => child.id)).toEqual(["character", "room"]);
+    expect(children[1].children?.map((child) => child.id)).toEqual([
+      "ground",
+      "sky",
+    ]);
+  });
+});
+
 describe("SpritedeckDocument#getRenderPlan", () => {
   test("renders visible layers bottom-to-top across document and Room children", () => {
     const document = new SpritedeckDocument({
@@ -925,13 +961,13 @@ describe("SpritedeckDocument#getRenderPlan", () => {
     ).toEqual([
       ["layer", "document-bottom"],
       ["layer", "room-1-bottom"],
-      ["layer", "document-top-1"],
       ["layer", "document-top-2"],
-      ["layer", "room-1-top-1"],
-      ["layer", "room-1-top-2"],
+      ["layer", "document-top-1"],
       ["layer", "room-2-top"],
-      ["room", "room-1"],
+      ["layer", "room-1-top-2"],
+      ["layer", "room-1-top-1"],
       ["room", "room-2"],
+      ["room", "room-1"],
       ["marker", "marker"],
     ]);
   });
@@ -955,8 +991,8 @@ describe("SpritedeckDocument#getRenderPlan", () => {
       .filter((item) => item.phase === "layer");
 
     expect(layerItems.map((item) => item.entity.id)).toEqual([
-      "missing-layer",
       "invalid-layer",
+      "missing-layer",
     ]);
     expect(layerItems.map((item) => item.layer.id)).toEqual([
       "default",

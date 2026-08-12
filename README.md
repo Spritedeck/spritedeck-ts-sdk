@@ -68,9 +68,10 @@ for (const item of document.getRenderPlan()) {
 }
 ```
 
-The exported `layers` array is ordered top-to-bottom, so the SDK processes it
-in reverse. Within each layer, direct document children render first, followed
-by each Room's children. Every parent array retains its existing child order.
+The exported `layers` and `children` arrays are ordered front-to-back, so the
+SDK reverses them into back-to-front draw order. This applies to both document
+children and children nested inside Rooms. Within each layer, direct document
+children render first, followed by each Room's children.
 Hidden layers are omitted. Missing or invalid layer IDs resolve to the layer
 named `Default Layer`, or to the first layer when no named default exists.
 

@@ -100,7 +100,7 @@ export class SpritedeckDocument {
           ]
     ).map((layer) => new DocumentLayer(layer));
     this.markers = data.markers ?? [];
-    this.children = (data.children ?? []).map((child) =>
+    this.children = [...(data.children ?? [])].reverse().map((child) =>
       createDocumentChild(child, {
         tiles: this.tiles,
         tileSets: this.tileSets,

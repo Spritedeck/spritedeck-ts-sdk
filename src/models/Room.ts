@@ -40,9 +40,9 @@ export class Room {
     this.stamps = (data.stamps ?? []).map(
       (stamp) => new Stamp(stamp, context.tileSets ?? {}),
     );
-    this.children = (data.children ?? []).map((child) =>
-      createDocumentChild(child, context),
-    );
+    this.children = [...(data.children ?? [])]
+      .reverse()
+      .map((child) => createDocumentChild(child, context));
   }
 
   getRenderData(): RenderData[] {
