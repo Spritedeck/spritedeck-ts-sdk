@@ -168,7 +168,11 @@ function validateChildren(
         `child "${child.id}" has unknown type ${JSON.stringify(child.type)}.`,
       );
     }
-    if (child.type === "Rectangle" && child.tile !== undefined) {
+    if (
+      child.type === "Rectangle" &&
+      child.tile !== undefined &&
+      child.tile !== null
+    ) {
       if (!isNonEmptyString(child.tile) || !(child.tile in tiles)) {
         throw new SpritedeckExportError(
           `rectangle "${child.id}" references missing tile ${JSON.stringify(child.tile)}.`,
