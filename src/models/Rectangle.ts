@@ -107,8 +107,50 @@ export class Rectangle {
         );
       case "Stamp":
         return getStampInstructions(this, this.tile.frames, image, imageUrl);
+      case "Adaptive":
+        return getAdaptiveInstructions(this, this.tile.frames, image, imageUrl);
     }
   }
+}
+
+function getAdaptiveInstructions(
+  rectangle: Rectangle,
+  frames: TileFrameData[],
+  image: HTMLImageElement,
+  imageUrl: string,
+): RenderInstruction[] {
+  const layer = getFirstLayer(frames);
+  const solo = getLayerSource(layer, "solo");
+  const horizontalLeft = getLayerSource(layer, "h3l");
+  const verticalTop = getLayerSource(layer, "v3t");
+
+  if (solo && rectangle.width <= solo.w && rectangle.height <= solo.h) {
+    return tileFrameIntoArea(solo, rectToDest(rectangle), image, imageUrl);
+  }
+
+  if (horizontalLeft && rectangle.height <= horizontalLeft.h) {
+    return getThreePartHorizontalInstructions(
+      rectangle,
+      horizontalLeft,
+      getLayerSource(layer, "h3m"),
+      getLayerSource(layer, "h3r"),
+      image,
+      imageUrl,
+    );
+  }
+
+  if (verticalTop && rectangle.width <= verticalTop.w) {
+    return getThreePartVerticalInstructions(
+      rectangle,
+      verticalTop,
+      getLayerSource(layer, "v3m"),
+      getLayerSource(layer, "v3b"),
+      image,
+      imageUrl,
+    );
+  }
+
+  return getNineSliceInstructions(rectangle, frames, image, imageUrl);
 }
 
 function getNineSliceInstructions(
@@ -213,6 +255,24 @@ function getVerticalThreeInstructions(
   const middle = getLayerSource(layer, "l");
   const bottom = getLayerSource(layer, "bl");
 
+  return getThreePartVerticalInstructions(
+    rectangle,
+    top,
+    middle,
+    bottom,
+    image,
+    imageUrl,
+  );
+}
+
+function getThreePartVerticalInstructions(
+  rectangle: Rectangle,
+  top: TileSourceData | undefined,
+  middle: TileSourceData | undefined,
+  bottom: TileSourceData | undefined,
+  image: HTMLImageElement,
+  imageUrl: string,
+): RenderInstruction[] {
   if (!top || !middle || !bottom) {
     return [];
   }
@@ -254,6 +314,24 @@ function getHorizontalThreeInstructions(
   const middle = getLayerSource(layer, "tm");
   const right = getLayerSource(layer, "tr");
 
+  return getThreePartHorizontalInstructions(
+    rectangle,
+    left,
+    middle,
+    right,
+    image,
+    imageUrl,
+  );
+}
+
+function getThreePartHorizontalInstructions(
+  rectangle: Rectangle,
+  left: TileSourceData | undefined,
+  middle: TileSourceData | undefined,
+  right: TileSourceData | undefined,
+  image: HTMLImageElement,
+  imageUrl: string,
+): RenderInstruction[] {
   if (!left || !middle || !right) {
     return [];
   }

@@ -26,6 +26,13 @@ interface TestLayer {
   bl?: TestSourceRect;
   bm?: TestSourceRect;
   br?: TestSourceRect;
+  h3l?: TestSourceRect;
+  h3m?: TestSourceRect;
+  h3r?: TestSourceRect;
+  v3t?: TestSourceRect;
+  v3m?: TestSourceRect;
+  v3b?: TestSourceRect;
+  solo?: TestSourceRect;
 }
 
 const testTileSetImage = {
@@ -868,6 +875,57 @@ describe("Rectangle#getRenderData", () => {
     ]);
   });
 
+  test.each([
+    {
+      name: "solo for a single tile",
+      rectangle: { x: 384, y: 80, w: 16, h: 16 },
+      sources: [[80, 16, 16, 16]],
+    },
+    {
+      name: "horizontal three for a one-tile-high strip",
+      rectangle: { x: 384, y: 80, w: 48, h: 16 },
+      sources: [
+        [80, 0, 16, 16],
+        [96, 0, 16, 16],
+        [112, 0, 16, 16],
+      ],
+    },
+    {
+      name: "vertical three for a one-tile-wide strip",
+      rectangle: { x: 384, y: 80, w: 16, h: 48 },
+      sources: [
+        [128, 0, 16, 16],
+        [128, 16, 16, 16],
+        [128, 32, 16, 16],
+      ],
+    },
+    {
+      name: "nine-slice for a larger rectangle",
+      rectangle: { x: 384, y: 80, w: 48, h: 48 },
+      sources: [
+        [0, 0, 16, 16],
+        [16, 0, 16, 16],
+        [32, 0, 16, 16],
+        [0, 16, 16, 16],
+        [16, 16, 16, 16],
+        [32, 16, 16, 16],
+        [0, 32, 16, 16],
+        [16, 32, 16, 16],
+        [32, 32, 16, 16],
+      ],
+    },
+  ])("renders Adaptive tiles using $name", ({ rectangle, sources }) => {
+    const adaptiveRectangle = createTiledRectangle({
+      patternType: "Adaptive",
+      layer: createAdaptiveLayer(),
+      rectangle,
+    });
+
+    expect(
+      adaptiveRectangle.getRenderData().map(({ source }) => source),
+    ).toEqual(sources);
+  });
+
   test("returns no instructions when a rectangle has no tile", () => {
     const rectangle = new Rectangle(
       {
@@ -1166,7 +1224,12 @@ function createTiledRectangle({
   layer,
   rectangle,
 }: {
-  patternType: "NineSlice" | "Stamp" | "VerticalThree" | "HorizontalThree";
+  patternType:
+    | "NineSlice"
+    | "Stamp"
+    | "VerticalThree"
+    | "HorizontalThree"
+    | "Adaptive";
   layer: TestLayer;
   rectangle: { x: number; y: number; w: number; h: number };
 }): Rectangle {
@@ -1215,6 +1278,19 @@ function createNineSliceLayer(): TestLayer {
     bl: [0, 32, 16, 16],
     bm: [16, 32, 16, 16],
     br: [32, 32, 16, 16],
+  };
+}
+
+function createAdaptiveLayer(): TestLayer {
+  return {
+    ...createNineSliceLayer(),
+    h3l: [80, 0, 16, 16],
+    h3m: [96, 0, 16, 16],
+    h3r: [112, 0, 16, 16],
+    v3t: [128, 0, 16, 16],
+    v3m: [128, 16, 16, 16],
+    v3b: [128, 32, 16, 16],
+    solo: [80, 16, 16, 16],
   };
 }
 

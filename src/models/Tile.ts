@@ -4,7 +4,8 @@ export type PatternType =
   | "NineSlice"
   | "Stamp"
   | "VerticalThree"
-  | "HorizontalThree";
+  | "HorizontalThree"
+  | "Adaptive";
 
 export type SourceRect = [x: number, y: number, width: number, height: number];
 
@@ -25,6 +26,13 @@ export interface TileFrameLayerData {
   bl?: SourceRect;
   bm?: SourceRect;
   br?: SourceRect;
+  h3l?: SourceRect;
+  h3m?: SourceRect;
+  h3r?: SourceRect;
+  v3t?: SourceRect;
+  v3m?: SourceRect;
+  v3b?: SourceRect;
+  solo?: SourceRect;
 }
 
 export interface TileAnimationFrameData {
