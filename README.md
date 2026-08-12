@@ -368,7 +368,12 @@ class Path {
 ### Tiles and Rendering
 
 ```ts
-type PatternType = "NineSlice" | "Stamp" | "VerticalThree" | "HorizontalThree";
+type PatternType =
+  | "NineSlice"
+  | "Stamp"
+  | "VerticalThree"
+  | "HorizontalThree"
+  | "Adaptive";
 type SourceRect = [x: number, y: number, width: number, height: number];
 type RenderRect = [x: number, y: number, width: number, height: number];
 
@@ -407,6 +412,13 @@ interface RenderData {
   dests: RenderRect[];
 }
 ```
+
+`Adaptive` tiles automatically choose the source regions appropriate for the
+Rectangle's size: `solo` for a single tile, `h3l`/`h3m`/`h3r` for a horizontal
+strip, `v3t`/`v3m`/`v3b` for a vertical strip, and the standard nine-slice
+regions for larger rectangles. This selection is already reflected in
+`Rectangle#getRenderData()`, so renderers only need to draw the returned source
+and destination rectangles.
 
 The SDK also exports `TileSourceData`, `TileFrameLayerData`,
 `TileAnimationFrameData`, `TileFrameData`, `SpritedeckEvent`,
