@@ -563,6 +563,32 @@ describe("buildDocument", () => {
       'Invalid Spritedeck export: rectangle "broken_rect" references missing tile "missing".',
     );
   });
+
+  test("accepts a Rectangle with a null tile", () => {
+    const exportWithUntiledRectangle = {
+      ...documentExport,
+      children: [
+        {
+          id: "untiled_rect",
+          type: "Rectangle" as const,
+          x: 0,
+          y: 0,
+          w: 16,
+          h: 16,
+          tile: null,
+        },
+      ],
+    };
+
+    const document = buildDocument({
+      documentJson: exportWithUntiledRectangle,
+      assets: { terrain: "/terrain.png" },
+    });
+
+    const rectangle = document.children[0] as Rectangle;
+    expect(rectangle.tile).toBeUndefined();
+    expect(rectangle.getRenderData()).toEqual([]);
+  });
 });
 
 describe("DocumentPreview#loadAssets", () => {

@@ -31,7 +31,7 @@ export interface RectangleData {
   y: number;
   w: number;
   h: number;
-  tile?: string;
+  tile?: string | null;
   layerId?: string;
   background?: string;
   stamps?: StampData[];

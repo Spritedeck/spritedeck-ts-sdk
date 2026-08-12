@@ -316,7 +316,7 @@ interface RectangleData {
   y: number;
   w: number;
   h: number;
-  tile?: string;
+  tile?: string | null;
 }
 
 class Rectangle {
