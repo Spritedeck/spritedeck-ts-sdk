@@ -124,6 +124,8 @@ describe("createClient", () => {
               variant: "otv_ng9qawb5dlslw23",
               x: 128,
               y: 64,
+              w: 16,
+              h: 128,
               customProperties: {
                 text: "Hello there from Spritedeck",
                 width: "300",
@@ -224,6 +226,8 @@ describe("createClient", () => {
       variantId: "otv_ng9qawb5dlslw23",
       x: 128,
       y: 64,
+      width: 16,
+      height: 128,
       customProperties: {
         text: "Hello there from Spritedeck",
         width: "300",
@@ -262,6 +266,19 @@ describe("createClient", () => {
     });
 
     expect(objectPlacement.customProperties).toEqual({});
+  });
+
+  test("leaves width and height undefined when omitted from object data", () => {
+    const objectPlacement = new ObjectPlacement({
+      id: "object_without_dimensions",
+      type: "Object",
+      objectType: "ot_default",
+      x: 0,
+      y: 0,
+    });
+
+    expect(objectPlacement.width).toBeUndefined();
+    expect(objectPlacement.height).toBeUndefined();
   });
 
   test("supports an alternate API base URL", async () => {

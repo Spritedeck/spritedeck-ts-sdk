@@ -339,6 +339,8 @@ interface ObjectPlacementData {
   variant?: string | null;
   x: number;
   y: number;
+  w?: number;
+  h?: number;
   events?: SpritedeckEvent[];
   customProperties?: Record<string, unknown>;
 }
@@ -350,6 +352,8 @@ class ObjectPlacement {
   readonly variantId: string | null;
   readonly x: number;
   readonly y: number;
+  readonly width?: number;
+  readonly height?: number;
   readonly events: SpritedeckEvent[];
   readonly customProperties: Record<string, unknown>;
 }
