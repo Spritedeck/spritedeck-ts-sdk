@@ -127,8 +127,9 @@ gameIframe.contentWindow?.postMessage(
 ```
 
 Messages must come from the parent window and a trusted origin. By default, the
-client trusts `http://localhost:3000` and `https://spritedeck.com`. Configure a
-custom preview host when necessary:
+client trusts `http://localhost:3000`, `https://spritedeck.com`, and the
+Spritedeck desktop app at `spritedeck://app`. Configure a custom preview host
+when necessary:
 
 ```ts
 const client = createClient({

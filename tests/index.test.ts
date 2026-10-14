@@ -440,6 +440,38 @@ describe("createClient", () => {
     });
   });
 
+  test("loads iframe live-preview content from the Spritedeck app", async () => {
+    const previewWindow = createPreviewWindow({
+      search: "?sd_sdk_livepreview=true",
+      referrer: "spritedeck://app/editor",
+    });
+    vi.stubGlobal("window", previewWindow.window);
+
+    const documentPromise = createClient().fetchDocument();
+
+    expect(previewWindow.parent.postMessage).toHaveBeenCalledWith(
+      { type: "Spritedeck_PreviewReady" },
+      "spritedeck://app",
+    );
+
+    previewWindow.dispatchMessage({
+      origin: "null",
+      source: previewWindow.parent,
+      data: { name: "Opaque preview" },
+    });
+    expect(previewWindow.listenerCount()).toBe(1);
+
+    previewWindow.dispatchMessage({
+      origin: "spritedeck://app",
+      source: previewWindow.parent,
+      data: { name: "Electron preview" },
+    });
+
+    await expect(documentPromise).resolves.toMatchObject({
+      name: "Electron preview",
+    });
+  });
+
   test("rejects invalid typed iframe content and removes its listener", async () => {
     const previewWindow = createPreviewWindow({
       search: "?sd_sdk_livepreview=true",

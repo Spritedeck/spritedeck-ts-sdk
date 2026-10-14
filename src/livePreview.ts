@@ -5,6 +5,7 @@ const PREVIEW_CONTENT_MESSAGE_TYPE = "Spritedeck_PreviewContent";
 const DEFAULT_LIVE_PREVIEW_ORIGINS = [
   "http://localhost:3000",
   "https://spritedeck.com",
+  "spritedeck://app",
 ] as const;
 
 export interface ReceiveLivePreviewDocumentOptions {
@@ -93,7 +94,13 @@ function getOrigin(value: string): string | undefined {
   }
 
   try {
-    return new URL(value).origin;
+    const url = new URL(value);
+
+    if (url.protocol === "spritedeck:" && url.host === "app") {
+      return "spritedeck://app";
+    }
+
+    return url.origin === "null" ? undefined : url.origin;
   } catch {
     return undefined;
   }
