@@ -429,12 +429,3 @@ The SDK also exports `TileSourceData`, `TileFrameLayerData`,
 `TileAnimationFrameData`, `TileFrameData`, `SpritedeckEvent`,
 `SpritedeckEventTrigger`, `SpritedeckEventAction`, `HydrationContext`, and
 `createDocumentChild`.
-
-## Development
-
-```bash
-npm install
-npm run typecheck
-npm run test
-npm run build
-```
