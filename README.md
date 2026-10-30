@@ -2,6 +2,12 @@
 
 Client SDK for fetching, building, and hydrating Spritedeck documents.
 
+## Install
+
+```bash
+npm install spritedeck
+```
+
 ## Live documents
 
 Fetch a document from Spritedeck while developing so content changes are
