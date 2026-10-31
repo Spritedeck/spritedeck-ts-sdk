@@ -9,10 +9,10 @@ npm run build
 
 ## Releasing
 
-`npm publish` does not run the build. Run it yourself first.
+`npm publish` does not run the build. Build first so a failure happens before the version bump.
 
 ```bash
-npm run release
 npm run build
+npm run release
 npm publish
 ```
