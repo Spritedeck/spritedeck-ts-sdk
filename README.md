@@ -421,7 +421,8 @@ interface RenderData {
 `Adaptive` tiles automatically choose the source regions appropriate for the
 Rectangle's size: `solo` for a single tile, `h3l`/`h3m`/`h3r` for a horizontal
 strip, `v3t`/`v3m`/`v3b` for a vertical strip, and the standard nine-slice
-regions for larger rectangles. This selection is already reflected in
+regions for larger rectangles. When `solo` is the only populated region, it is
+repeated across the entire Rectangle like a `Stamp`. This selection is already reflected in
 `Rectangle#getRenderData()`, so renderers only need to draw the returned source
 and destination rectangles.
 

@@ -975,6 +975,33 @@ describe("Rectangle#getRenderData", () => {
     ).toEqual(sources);
   });
 
+  test("repeats a solo-only Adaptive tile across the rectangle like Stamp", () => {
+    const rectangle = createTiledRectangle({
+      patternType: "Adaptive",
+      layer: { solo: [80, 16, 16, 16] },
+      rectangle: { x: 384, y: 80, w: 40, h: 32 },
+    });
+
+    expect(rectangle.getRenderData()).toEqual([
+      createExpectedInstruction(
+        [80, 16, 16, 16],
+        [
+          [384, 80, 16, 16],
+          [400, 80, 16, 16],
+          [384, 96, 16, 16],
+          [400, 96, 16, 16],
+        ],
+      ),
+      createExpectedInstruction(
+        [80, 16, 8, 16],
+        [
+          [416, 80, 8, 16],
+          [416, 96, 8, 16],
+        ],
+      ),
+    ]);
+  });
+
   test("returns no instructions when a rectangle has no tile", () => {
     const rectangle = new Rectangle(
       {

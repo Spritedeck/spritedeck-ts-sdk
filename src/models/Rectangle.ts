@@ -124,6 +124,10 @@ function getAdaptiveInstructions(
   const horizontalLeft = getLayerSource(layer, "h3l");
   const verticalTop = getLayerSource(layer, "v3t");
 
+  if (solo && hasOnlySoloSource(layer)) {
+    return tileFrameIntoArea(solo, rectToDest(rectangle), image, imageUrl);
+  }
+
   if (solo && rectangle.width <= solo.w && rectangle.height <= solo.h) {
     return tileFrameIntoArea(solo, rectToDest(rectangle), image, imageUrl);
   }
@@ -438,6 +442,15 @@ function getLayerSource(
   }
 
   return sourceRectToData(source);
+}
+
+function hasOnlySoloSource(layer: TileFrameLayerData | undefined): boolean {
+  return Boolean(
+    layer?.solo &&
+    Object.entries(layer).every(
+      ([key, source]) => key === "solo" || source == null,
+    ),
+  );
 }
 
 function getFirstLayerSource(
