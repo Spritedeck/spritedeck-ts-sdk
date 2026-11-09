@@ -140,6 +140,26 @@ const client = createClient({
 Without the URL flag, `fetchDocument` uses the API as usual and requires
 `projectId`, `publicToken`, and `documentId`.
 
+### Starting in the selected preview Room
+
+In iframe Preview mode, the editor includes the Room that was selected when
+Preview opened or was reloaded. Use the hydrated Room directly when choosing
+where to start the game:
+
+```ts
+const document = await createClient().fetchDocument();
+
+const startingRoom =
+  document.getPreviewSelectedRoom() ?? getNormalStartingRoom(document);
+
+startGame(startingRoom);
+```
+
+`getPreviewContext()` returns `{ selectedRoomId: string | null }` in Preview
+mode. A `null` ID means no exported Room was selected. Outside Preview mode,
+`getPreviewContext()` returns `null`. `getPreviewSelectedRoom()` returns the
+matching top-level `Room`, or `null` in either fallback case.
+
 ## Exported documents
 
 Use `buildDocument` with an exported document snapshot for a deterministic,

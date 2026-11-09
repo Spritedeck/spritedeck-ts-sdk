@@ -1,6 +1,7 @@
 import {
   SpritedeckDocument,
   type DocumentChildData,
+  type PreviewContext,
   type SpritedeckDocumentData,
 } from "./models";
 
@@ -16,6 +17,7 @@ export interface BuildDocumentOptions {
   documentJson: unknown;
   assets?: Record<string, string>;
   resolveAsset?: SpritedeckAssetResolver;
+  previewContext?: PreviewContext | null;
 }
 
 export class SpritedeckExportError extends Error {
@@ -39,6 +41,7 @@ export function buildDocument({
   documentJson,
   assets,
   resolveAsset,
+  previewContext,
 }: BuildDocumentOptions): SpritedeckDocument {
   if (assets && resolveAsset) {
     throw new SpritedeckAssetResolutionError(
@@ -73,7 +76,7 @@ export function buildDocument({
     }),
   );
 
-  return new SpritedeckDocument(data, { tileSetSources });
+  return new SpritedeckDocument(data, { tileSetSources, previewContext });
 }
 
 function parseDocumentExport(value: unknown): SpritedeckDocumentData {

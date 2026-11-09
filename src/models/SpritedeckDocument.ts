@@ -50,8 +50,19 @@ export interface SpritedeckDocumentData {
   userData?: Record<string, unknown>;
 }
 
+export interface PreviewContext {
+  readonly selectedRoomId: string | null;
+}
+
+export interface PreviewGamePayload extends SpritedeckDocumentData {
+  readonly preview?: PreviewContext & {
+    readonly [key: string]: unknown;
+  };
+}
+
 export interface SpritedeckDocumentOptions {
   tileSetSources?: Record<string, string>;
+  previewContext?: PreviewContext | null;
 }
 
 export class SpritedeckDocument {
@@ -64,6 +75,7 @@ export class SpritedeckDocument {
   readonly markers: unknown[];
   readonly children: DocumentChild[];
   readonly userData: Record<string, unknown>;
+  readonly #previewContext: PreviewContext | null;
 
   constructor(
     data: SpritedeckDocumentData,
@@ -107,6 +119,27 @@ export class SpritedeckDocument {
       }),
     );
     this.userData = data.userData ?? {};
+    this.#previewContext = options.previewContext
+      ? Object.freeze({ ...options.previewContext })
+      : null;
+  }
+
+  getPreviewContext(): PreviewContext | null {
+    return this.#previewContext;
+  }
+
+  getPreviewSelectedRoom(): Room | null {
+    const selectedRoomId = this.#previewContext?.selectedRoomId;
+    if (selectedRoomId === undefined || selectedRoomId === null) {
+      return null;
+    }
+
+    return (
+      this.children.find(
+        (child): child is Room =>
+          child instanceof Room && child.id === selectedRoomId,
+      ) ?? null
+    );
   }
 
   async loadAssets(): Promise<void> {
