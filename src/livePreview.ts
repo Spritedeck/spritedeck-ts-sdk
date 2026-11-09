@@ -1,3 +1,5 @@
+import type { PreviewContext } from "./models";
+
 const LIVE_PREVIEW_QUERY_PARAM = "sd_sdk_livepreview";
 const PREVIEW_READY_MESSAGE_TYPE = "Spritedeck_PreviewReady";
 const PREVIEW_CONTENT_MESSAGE_TYPE = "Spritedeck_PreviewContent";
@@ -10,6 +12,11 @@ const DEFAULT_LIVE_PREVIEW_ORIGINS = [
 
 export interface ReceiveLivePreviewDocumentOptions {
   allowedOrigins?: readonly string[];
+}
+
+export interface LivePreviewDocument {
+  documentJson: unknown;
+  previewContext: PreviewContext;
 }
 
 export function isLivePreviewFrame(): boolean {
@@ -26,7 +33,7 @@ export function isLivePreviewFrame(): boolean {
 
 export function receiveLivePreviewDocument({
   allowedOrigins,
-}: ReceiveLivePreviewDocumentOptions = {}): Promise<unknown> {
+}: ReceiveLivePreviewDocumentOptions = {}): Promise<LivePreviewDocument> {
   if (typeof window === "undefined" || window.parent === window) {
     throw new Error(
       "Spritedeck iframe live preview requires a browser iframe environment.",
@@ -57,7 +64,7 @@ export function receiveLivePreviewDocument({
       console.info(
         `[Spritedeck] Received live-preview document from ${event.origin}.`,
       );
-      resolve(payload);
+      resolve(parseLivePreviewDocument(payload));
     };
 
     previewWindow.addEventListener("message", handleMessage);
@@ -66,6 +73,26 @@ export function receiveLivePreviewDocument({
       referrerOrigin ?? "*",
     );
   });
+}
+
+function parseLivePreviewDocument(payload: unknown): LivePreviewDocument {
+  if (!isRecord(payload)) {
+    return {
+      documentJson: payload,
+      previewContext: { selectedRoomId: null },
+    };
+  }
+
+  const { preview, ...documentJson } = payload;
+  const selectedRoomId =
+    isRecord(preview) && typeof preview.selectedRoomId === "string"
+      ? preview.selectedRoomId
+      : null;
+
+  return {
+    documentJson,
+    previewContext: { selectedRoomId },
+  };
 }
 
 const NO_DOCUMENT_PAYLOAD = Symbol("No Spritedeck document payload");

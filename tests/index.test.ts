@@ -381,6 +381,73 @@ describe("createClient", () => {
     expect(previewWindow.listenerCount()).toBe(0);
   });
 
+  test("exposes the selected live-preview Room", async () => {
+    const previewWindow = createPreviewWindow({
+      search: "?sd_sdk_livepreview=true&spritedeckPreview=true",
+      referrer: "https://spritedeck.com/editor",
+    });
+    vi.stubGlobal("window", previewWindow.window);
+
+    const documentPromise = createClient().fetchDocument();
+
+    previewWindow.dispatchMessage({
+      origin: "https://spritedeck.com",
+      source: previewWindow.parent,
+      data: {
+        name: "Room preview",
+        children: [
+          { id: "room-one", type: "Room", name: "One" },
+          { id: "room-two", type: "Room", name: "Two" },
+        ],
+        preview: {
+          selectedRoomId: "room-two",
+        },
+      },
+    });
+
+    const document = await documentPromise;
+    const selectedRoom = document.getPreviewSelectedRoom();
+
+    expect(document.getPreviewContext()).toEqual({
+      selectedRoomId: "room-two",
+    });
+    expect(selectedRoom).toBeInstanceOf(Room);
+    expect(selectedRoom).toBe(
+      document.children.find((child) => child.id === "room-two"),
+    );
+    expect(document).not.toHaveProperty("preview");
+  });
+
+  test.each([
+    ["a null selected Room", { selectedRoomId: null }],
+    ["a missing preview namespace", undefined],
+    [
+      "unknown preview fields",
+      { selectedRoomId: null, selectedMarkerId: "marker-one" },
+    ],
+  ])("supports %s", async (_description, preview) => {
+    const previewWindow = createPreviewWindow({
+      search: "?sd_sdk_livepreview=true",
+      referrer: "https://spritedeck.com/editor",
+    });
+    vi.stubGlobal("window", previewWindow.window);
+
+    const documentPromise = createClient().fetchDocument();
+    previewWindow.dispatchMessage({
+      origin: "https://spritedeck.com",
+      source: previewWindow.parent,
+      data: {
+        name: "Preview without a selected Room",
+        ...(preview === undefined ? {} : { preview }),
+      },
+    });
+
+    const document = await documentPromise;
+
+    expect(document.getPreviewContext()).toEqual({ selectedRoomId: null });
+    expect(document.getPreviewSelectedRoom()).toBeNull();
+  });
+
   test("ignores iframe messages from untrusted origins and other windows", async () => {
     const previewWindow = createPreviewWindow({
       search: "?sd_sdk_livepreview=true",
@@ -511,6 +578,8 @@ describe("createClient", () => {
     }).fetchDocument({ documentId: "api-document" });
 
     expect(document.id).toBe("api-document");
+    expect(document.getPreviewContext()).toBeNull();
+    expect(document.getPreviewSelectedRoom()).toBeNull();
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(previewWindow.parent.postMessage).not.toHaveBeenCalled();
   });
