@@ -1,4 +1,6 @@
-# Spritedeck TypeScript SDK
+# Spritedeck TypeScript/JavaScript SDK
+
+![Spritedeck mascot](https://res.cloudinary.com/dzfwb0xu5/image/upload/v1794956715/spritedeck.com/ts-sdk-github/TheGuy128_dfhogy.png)
 
 Client SDK for fetching, building, and hydrating Spritedeck documents.
 
