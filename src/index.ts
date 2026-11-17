@@ -61,12 +61,15 @@ export function createClient(
         "[Spritedeck] Iframe live preview enabled; waiting for document data.",
       );
 
-      const documentJson = await receiveLivePreviewDocument({
-        allowedOrigins: options.livePreviewOrigins,
-      });
+      const { documentJson, previewContext } = await receiveLivePreviewDocument(
+        {
+          allowedOrigins: options.livePreviewOrigins,
+        },
+      );
 
       return buildDocument({
         documentJson,
+        previewContext,
         resolveAsset: ({ originalSource }) => originalSource,
       });
     }
