@@ -4,6 +4,52 @@
 
 Client SDK for fetching, building, and hydrating Spritedeck documents.
 
+Install with NPM:
+```
+npm install spritedeck@latest
+```
+
+## Simple Quick Start usage
+
+Draw the content of a Room to an HTML `canvas` element.
+
+```ts
+
+import { buildDocument, Room } from 'spritedeck';
+import documentJson from './content.export.json'; /* Your code export content here */
+
+const initSpritedeckDrawing = async () => {
+  /* Create a Spritedeck document from the exported JSON */
+  const spritedeckDocument = buildDocument({
+    documentJson,
+    resolveAsset: ({ originalSource }) => originalSource,
+  });
+
+  /* Load tile set images (required before drawing) */
+  await spritedeckDocument.loadAssets();
+
+  /* Size the canvas to the first room in the document */
+  const room = spritedeckDocument.children.find((child) => child instanceof Room);
+  const canvas = document.querySelector("#some-canvas-element");
+  canvas.width = room.width;
+  canvas.height = room.height;
+  const context = canvas.getContext("2d");
+
+  /* Draw everything, back to front */
+  for (const item of spritedeckDocument.getRenderPlan()) {
+    for (const group of item.renderData) {
+      for (const dest of group.dests) {
+        context.drawImage(group.image, ...group.source, ...dest);
+      }
+    }
+  }
+};
+
+initSpritedeckDrawing().catch(console.error);
+
+```
+
+
 ## Live documents
 
 Fetch a document from Spritedeck while developing so content changes are
