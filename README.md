@@ -13,6 +13,8 @@ npm install spritedeck@latest
 
 Draw the content of a Room to an HTML `canvas` element.
 
+[Demo on CodePen](https://codepen.io/editor/punkydrewster713/pen/01a1fa3d-a959-739a-8fcd-30e380340448/4672d32ab2ad3f5079da8be101644758)
+
 ```ts
 
 import { buildDocument, Room } from 'spritedeck';
