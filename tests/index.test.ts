@@ -4,6 +4,8 @@ import {
   createClient,
   DocumentPreview,
   ObjectPlacement,
+  ObjectType,
+  ObjectTypeVariant,
   Rectangle,
   Room,
   SpritedeckAssetResolutionError,
@@ -718,6 +720,142 @@ describe("buildDocument", () => {
     const rectangle = document.children[0] as Rectangle;
     expect(rectangle.tile).toBeUndefined();
     expect(rectangle.getRenderData()).toEqual([]);
+  });
+
+  test("rejects broken Object Type variant tile references", () => {
+    expect(() =>
+      buildDocument({
+        documentJson: {
+          ...documentExport,
+          objectTypes: {
+            hero: {
+              name: "Hero",
+              width: 16,
+              height: 16,
+              variants: {
+                default: { name: "Default", tile: "missing" },
+              },
+            },
+          },
+        },
+        assets: { terrain: "/terrain.png" },
+      }),
+    ).toThrow(
+      'Invalid Spritedeck export: variant "default" on object type "hero" references missing tile "missing".',
+    );
+  });
+});
+
+describe("Object Types", () => {
+  test("hydrates Object Types, variants, and Object placements for rendering", () => {
+    const document = new SpritedeckDocument({
+      name: "Object Type document",
+      tileSets: { characters: "/characters.png" },
+      tiles: {
+        hero: {
+          tileSet: "characters",
+          patternType: "Stamp",
+          frames: [{ layers: [{ solo: [0, 0, 8, 8] }] }],
+        },
+      },
+      objectTypes: {
+        hero: {
+          name: "Hero",
+          description: "The player character",
+          width: 16,
+          height: 8,
+          canResizeX: false,
+          canResizeY: false,
+          emptyTileBackgroundColor: "rgba(255, 0, 0, 1)",
+          customProperties: { speed: { name: "Speed" } },
+          variants: {
+            default: {
+              name: "Default",
+              tile: "hero",
+              tileOriginX: 3,
+              tileOriginY: 4,
+              canResizeX: false,
+              canResizeY: false,
+            },
+          },
+        },
+      },
+      children: [
+        {
+          id: "player",
+          type: "Object",
+          objectType: "hero",
+          variant: "default",
+          x: 100,
+          y: 200,
+        },
+      ],
+    });
+    document.tileSets.characters.image = testTileSetImage;
+
+    const objectType = document.objectTypes.hero;
+    const variant = objectType.variants.default;
+    const placement = document.children[0] as ObjectPlacement;
+
+    expect(objectType).toBeInstanceOf(ObjectType);
+    expect(objectType).toMatchObject({
+      id: "hero",
+      name: "Hero",
+      description: "The player character",
+      width: 16,
+      height: 8,
+      emptyTileBackgroundColor: "rgba(255, 0, 0, 1)",
+      customProperties: { speed: { name: "Speed" } },
+    });
+    expect(variant).toBeInstanceOf(ObjectTypeVariant);
+    expect(variant).toMatchObject({
+      id: "default",
+      name: "Default",
+      tileOriginX: 3,
+      tileOriginY: 4,
+    });
+    expect(variant.tile).toBe(document.tiles.hero);
+    expect(placement.objectType).toBe(objectType);
+    expect(placement.variant).toBe(variant);
+    expect(placement.getRenderData()).toEqual([
+      {
+        ...createExpectedInstruction(
+          [0, 0, 8, 8],
+          [
+            [97, 196, 8, 8],
+            [105, 196, 8, 8],
+          ],
+        ),
+        imageUrl: "/characters.png",
+      },
+    ]);
+    expect(document.getRenderPlan()[0]).toMatchObject({
+      entity: { id: "player" },
+      renderData: [
+        {
+          source: [0, 0, 8, 8],
+          dests: [
+            [97, 196, 8, 8],
+            [105, 196, 8, 8],
+          ],
+        },
+      ],
+    });
+  });
+
+  test("keeps unresolved legacy Object references usable", () => {
+    const placement = new ObjectPlacement({
+      id: "legacy-object",
+      type: "Object",
+      objectType: "missing",
+      variant: "missing",
+      x: 0,
+      y: 0,
+    });
+
+    expect(placement.objectType).toBeUndefined();
+    expect(placement.variant).toBeUndefined();
+    expect(placement.getRenderData()).toEqual([]);
   });
 });
 

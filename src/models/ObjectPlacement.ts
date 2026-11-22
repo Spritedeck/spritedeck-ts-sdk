@@ -1,3 +1,7 @@
+import type { HydrationContext } from "./DocumentChild";
+import type { ObjectType, ObjectTypeVariant } from "./ObjectType";
+import { Rectangle, type RenderData } from "./Rectangle";
+
 export interface SpritedeckEvent {
   requirements: SpritedeckEventTrigger[];
   disqualifiers: SpritedeckEventTrigger[];
@@ -34,6 +38,8 @@ export class ObjectPlacement {
   readonly type = "Object";
   readonly objectTypeId: string;
   readonly variantId: string | null;
+  readonly objectType?: ObjectType;
+  readonly variant?: ObjectTypeVariant;
   readonly x: number;
   readonly y: number;
   readonly width?: number;
@@ -42,10 +48,14 @@ export class ObjectPlacement {
   readonly events: SpritedeckEvent[];
   readonly customProperties: Record<string, unknown>;
 
-  constructor(data: ObjectPlacementData) {
+  constructor(data: ObjectPlacementData, context?: HydrationContext) {
     this.id = data.id;
     this.objectTypeId = data.objectType;
     this.variantId = data.variant ?? null;
+    this.objectType = context?.objectTypes?.[this.objectTypeId];
+    this.variant = this.variantId
+      ? this.objectType?.variants[this.variantId]
+      : undefined;
     this.x = data.x;
     this.y = data.y;
     this.width = data.w;
@@ -53,5 +63,26 @@ export class ObjectPlacement {
     this.layerId = data.layerId;
     this.events = data.events ?? [];
     this.customProperties = data.customProperties ?? {};
+  }
+
+  getRenderData(): RenderData[] {
+    const tile = this.variant?.tile;
+    if (!tile) {
+      return [];
+    }
+
+    return new Rectangle(
+      {
+        id: this.id,
+        type: "Rectangle",
+        x: this.x - (this.variant?.tileOriginX ?? 0),
+        y: this.y - (this.variant?.tileOriginY ?? 0),
+        w: this.width ?? this.objectType?.width ?? 0,
+        h: this.height ?? this.objectType?.height ?? 0,
+        tile: tile.id,
+        layerId: this.layerId,
+      },
+      { tiles: { [tile.id]: tile } },
+    ).getRenderData();
   }
 }

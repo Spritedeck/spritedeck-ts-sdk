@@ -2,6 +2,7 @@ export * from "./DocumentChild";
 export * from "./DocumentLayer";
 export * from "./SpritedeckDocument";
 export * from "./ObjectPlacement";
+export * from "./ObjectType";
 export * from "./Path";
 export * from "./Rectangle";
 export * from "./Room";
