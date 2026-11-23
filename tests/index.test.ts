@@ -111,6 +111,10 @@ describe("createClient", () => {
           y: 0,
           w: 480,
           h: 240,
+          customProperties: {
+            useRain: true,
+            "arbitrary room key": { intensity: 0.75 },
+          },
           children: [
             {
               id: "rect_ibtoef7i09c4q96",
@@ -120,6 +124,10 @@ describe("createClient", () => {
               w: 96,
               h: 160,
               tile: "tile_ezrr9kcs8i4nphv",
+              customProperties: {
+                solid: true,
+                "arbitrary rectangle key": ["north", "south"],
+              },
             },
             {
               id: "object_cua17u5ihexeova",
@@ -199,6 +207,10 @@ describe("createClient", () => {
       y: 0,
       width: 480,
       height: 240,
+      customProperties: {
+        useRain: true,
+        "arbitrary room key": { intensity: 0.75 },
+      },
     });
 
     expect(room.children.map((child) => child.id)).toEqual([
@@ -214,6 +226,10 @@ describe("createClient", () => {
       y: 80,
       width: 96,
       height: 160,
+      customProperties: {
+        solid: true,
+        "arbitrary rectangle key": ["north", "south"],
+      },
     });
     expect(rectangle).toBeInstanceOf(Rectangle);
     if (!(rectangle instanceof Rectangle)) {
@@ -270,6 +286,27 @@ describe("createClient", () => {
     });
 
     expect(objectPlacement.customProperties).toEqual({});
+  });
+
+  test("defaults omitted room and rectangle custom properties to empty objects", () => {
+    const room = new Room(
+      { id: "room_without_custom_properties", type: "Room" },
+      { tiles: {} },
+    );
+    const rectangle = new Rectangle(
+      {
+        id: "rectangle_without_custom_properties",
+        type: "Rectangle",
+        x: 0,
+        y: 0,
+        w: 16,
+        h: 16,
+      },
+      { tiles: {} },
+    );
+
+    expect(room.customProperties).toEqual({});
+    expect(rectangle.customProperties).toEqual({});
   });
 
   test("leaves width and height undefined when omitted from object data", () => {

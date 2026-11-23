@@ -377,6 +377,7 @@ interface RoomData {
   y?: number;
   w?: number;
   h?: number;
+  customProperties?: Record<string, unknown>;
   children?: DocumentChildData[];
 }
 
@@ -388,6 +389,7 @@ class Room {
   readonly y?: number;
   readonly width?: number;
   readonly height?: number;
+  readonly customProperties: Record<string, unknown>;
   readonly children: DocumentChild[];
 }
 
@@ -399,6 +401,7 @@ interface RectangleData {
   w: number;
   h: number;
   tile?: string | null;
+  customProperties?: Record<string, unknown>;
 }
 
 class Rectangle {
@@ -409,6 +412,7 @@ class Rectangle {
   readonly width: number;
   readonly height: number;
   readonly tile?: Tile;
+  readonly customProperties: Record<string, unknown>;
 
   getRenderData(): RenderData[];
 }
