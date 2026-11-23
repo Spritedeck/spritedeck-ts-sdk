@@ -101,6 +101,17 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
   if (data.tiles !== undefined && !isRecord(data.tiles)) {
     throw new SpritedeckExportError("`tiles` must be an object.");
   }
+  if (data.objectTypes !== undefined && !isRecord(data.objectTypes)) {
+    throw new SpritedeckExportError("`objectTypes` must be an object.");
+  }
+  if (
+    data.componentDefinitions !== undefined &&
+    !isRecord(data.componentDefinitions)
+  ) {
+    throw new SpritedeckExportError(
+      "`componentDefinitions` must be an object.",
+    );
+  }
   if (data.layerOrder !== undefined && data.layerOrder !== "top-to-bottom") {
     throw new SpritedeckExportError('`layerOrder` must be "top-to-bottom".');
   }
@@ -127,6 +138,117 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
     }
   }
 
+  for (const [definitionId, definition] of Object.entries(
+    data.componentDefinitions ?? {},
+  )) {
+    if (
+      !isRecord(definition) ||
+      !isNonEmptyString(definition.name) ||
+      !isRecord(definition.fields)
+    ) {
+      throw new SpritedeckExportError(
+        `component definition "${definitionId}" must have a name and fields object.`,
+      );
+    }
+
+    for (const [fieldId, field] of Object.entries(definition.fields)) {
+      if (
+        !isRecord(field) ||
+        !isNonEmptyString(field.name) ||
+        !isNonEmptyString(field.type)
+      ) {
+        throw new SpritedeckExportError(
+          `field "${fieldId}" on component definition "${definitionId}" must have a name and type.`,
+        );
+      }
+    }
+  }
+
+  for (const [objectTypeId, objectType] of Object.entries(
+    data.objectTypes ?? {},
+  )) {
+    if (
+      !isRecord(objectType) ||
+      !isNonEmptyString(objectType.name) ||
+      !isFiniteNumber(objectType.width) ||
+      !isFiniteNumber(objectType.height)
+    ) {
+      throw new SpritedeckExportError(
+        `object type "${objectTypeId}" must have a name, width, and height.`,
+      );
+    }
+    if (objectType.variants !== undefined && !isRecord(objectType.variants)) {
+      throw new SpritedeckExportError(
+        `object type "${objectTypeId}" variants must be an object.`,
+      );
+    }
+    if (
+      objectType.customProperties !== undefined &&
+      !isRecord(objectType.customProperties)
+    ) {
+      throw new SpritedeckExportError(
+        `object type "${objectTypeId}" custom properties must be an object.`,
+      );
+    }
+    if (
+      objectType.components !== undefined &&
+      !isRecord(objectType.components)
+    ) {
+      throw new SpritedeckExportError(
+        `object type "${objectTypeId}" components must be an object.`,
+      );
+    }
+
+    for (const [variantId, variant] of Object.entries(
+      objectType.variants ?? {},
+    )) {
+      if (!isRecord(variant) || typeof variant.name !== "string") {
+        throw new SpritedeckExportError(
+          `variant "${variantId}" on object type "${objectTypeId}" must have a name.`,
+        );
+      }
+      if (
+        variant.tile !== undefined &&
+        variant.tile !== null &&
+        (!isNonEmptyString(variant.tile) ||
+          !(variant.tile in (data.tiles ?? {})))
+      ) {
+        throw new SpritedeckExportError(
+          `variant "${variantId}" on object type "${objectTypeId}" references missing tile ${JSON.stringify(variant.tile)}.`,
+        );
+      }
+    }
+
+    for (const [definitionId, components] of Object.entries(
+      objectType.components ?? {},
+    )) {
+      if (!(definitionId in (data.componentDefinitions ?? {}))) {
+        throw new SpritedeckExportError(
+          `object type "${objectTypeId}" references missing component definition "${definitionId}".`,
+        );
+      }
+      if (!Array.isArray(components)) {
+        throw new SpritedeckExportError(
+          `component "${definitionId}" on object type "${objectTypeId}" must be an array.`,
+        );
+      }
+
+      for (const component of components) {
+        if (
+          !isRecord(component) ||
+          !isRecord(component.criterion) ||
+          !isNonEmptyString(component.criterion.type) ||
+          !Array.isArray(component.values) ||
+          !component.values.every((valueSet) => isRecord(valueSet))
+        ) {
+          throw new SpritedeckExportError(
+            `component "${definitionId}" on object type "${objectTypeId}" must have a typed criterion and values array containing objects.`,
+          );
+        }
+      }
+    }
+  }
+
   const layerIds = new Set<string>();
   for (const layer of data.layers ?? []) {
     if (
@@ -149,13 +271,19 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
     layerIds.add(layer.id);
   }
 
-  validateChildren(data.children ?? [], data.tiles ?? {}, data.tileSets ?? {});
+  validateChildren(
+    data.children ?? [],
+    data.tiles ?? {},
+    data.tileSets ?? {},
+    data.objectTypes,
+  );
 }
 
 function validateChildren(
   children: DocumentChildData[],
   tiles: NonNullable<SpritedeckDocumentData["tiles"]>,
   tileSets: NonNullable<SpritedeckDocumentData["tileSets"]>,
+  objectTypes: SpritedeckDocumentData["objectTypes"],
 ): void {
   for (const child of children) {
     if (!isRecord(child) || !isNonEmptyString(child.id)) {
@@ -179,6 +307,23 @@ function validateChildren(
       if (!isNonEmptyString(child.tile) || !(child.tile in tiles)) {
         throw new SpritedeckExportError(
           `rectangle "${child.id}" references missing tile ${JSON.stringify(child.tile)}.`,
+        );
+      }
+    }
+    if (child.type === "Object" && objectTypes !== undefined) {
+      const objectType = objectTypes[child.objectType];
+      if (!objectType) {
+        throw new SpritedeckExportError(
+          `object "${child.id}" references missing object type "${child.objectType}".`,
+        );
+      }
+      if (
+        child.variant !== undefined &&
+        child.variant !== null &&
+        !(child.variant in (objectType.variants ?? {}))
+      ) {
+        throw new SpritedeckExportError(
+          `object "${child.id}" references missing variant "${child.variant}" on object type "${child.objectType}".`,
         );
       }
     }
@@ -206,7 +351,7 @@ function validateChildren(
           `room "${child.id}" children must be an array.`,
         );
       }
-      validateChildren(child.children ?? [], tiles, tileSets);
+      validateChildren(child.children ?? [], tiles, tileSets, objectTypes);
     }
   }
 }
@@ -224,4 +369,8 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
 }

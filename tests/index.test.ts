@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   buildDocument,
+  ComponentDefinition,
   createClient,
   DocumentPreview,
   ObjectPlacement,
+  ObjectType,
+  ObjectTypeComponent,
+  ObjectTypeVariant,
   Rectangle,
   Room,
   SpritedeckAssetResolutionError,
@@ -107,6 +111,10 @@ describe("createClient", () => {
           y: 0,
           w: 480,
           h: 240,
+          customProperties: {
+            useRain: true,
+            "arbitrary room key": { intensity: 0.75 },
+          },
           children: [
             {
               id: "rect_ibtoef7i09c4q96",
@@ -116,6 +124,10 @@ describe("createClient", () => {
               w: 96,
               h: 160,
               tile: "tile_ezrr9kcs8i4nphv",
+              customProperties: {
+                solid: true,
+                "arbitrary rectangle key": ["north", "south"],
+              },
             },
             {
               id: "object_cua17u5ihexeova",
@@ -195,6 +207,10 @@ describe("createClient", () => {
       y: 0,
       width: 480,
       height: 240,
+      customProperties: {
+        useRain: true,
+        "arbitrary room key": { intensity: 0.75 },
+      },
     });
 
     expect(room.children.map((child) => child.id)).toEqual([
@@ -210,6 +226,10 @@ describe("createClient", () => {
       y: 80,
       width: 96,
       height: 160,
+      customProperties: {
+        solid: true,
+        "arbitrary rectangle key": ["north", "south"],
+      },
     });
     expect(rectangle).toBeInstanceOf(Rectangle);
     if (!(rectangle instanceof Rectangle)) {
@@ -266,6 +286,27 @@ describe("createClient", () => {
     });
 
     expect(objectPlacement.customProperties).toEqual({});
+  });
+
+  test("defaults omitted room and rectangle custom properties to empty objects", () => {
+    const room = new Room(
+      { id: "room_without_custom_properties", type: "Room" },
+      { tiles: {} },
+    );
+    const rectangle = new Rectangle(
+      {
+        id: "rectangle_without_custom_properties",
+        type: "Rectangle",
+        x: 0,
+        y: 0,
+        w: 16,
+        h: 16,
+      },
+      { tiles: {} },
+    );
+
+    expect(room.customProperties).toEqual({});
+    expect(rectangle.customProperties).toEqual({});
   });
 
   test("leaves width and height undefined when omitted from object data", () => {
@@ -718,6 +759,350 @@ describe("buildDocument", () => {
     const rectangle = document.children[0] as Rectangle;
     expect(rectangle.tile).toBeUndefined();
     expect(rectangle.getRenderData()).toEqual([]);
+  });
+
+  test("rejects broken Object Type variant tile references", () => {
+    expect(() =>
+      buildDocument({
+        documentJson: {
+          ...documentExport,
+          objectTypes: {
+            hero: {
+              name: "Hero",
+              width: 16,
+              height: 16,
+              variants: {
+                default: { name: "Default", tile: "missing" },
+              },
+            },
+          },
+        },
+        assets: { terrain: "/terrain.png" },
+      }),
+    ).toThrow(
+      'Invalid Spritedeck export: variant "default" on object type "hero" references missing tile "missing".',
+    );
+  });
+});
+
+describe("Object Types", () => {
+  test("hydrates Object Types, variants, and Object placements for rendering", () => {
+    const document = new SpritedeckDocument({
+      name: "Object Type document",
+      tileSets: { characters: "/characters.png" },
+      tiles: {
+        hero: {
+          tileSet: "characters",
+          patternType: "Stamp",
+          frames: [{ layers: [{ solo: [0, 0, 8, 8] }] }],
+        },
+      },
+      objectTypes: {
+        hero: {
+          name: "Hero",
+          description: "The player character",
+          width: 16,
+          height: 8,
+          canResizeX: false,
+          canResizeY: false,
+          emptyTileBackgroundColor: "rgba(255, 0, 0, 1)",
+          customProperties: { speed: { name: "Speed" } },
+          variants: {
+            default: {
+              name: "Default",
+              tile: "hero",
+              tileOriginX: 3,
+              tileOriginY: 4,
+              canResizeX: false,
+              canResizeY: false,
+            },
+          },
+        },
+      },
+      children: [
+        {
+          id: "player",
+          type: "Object",
+          objectType: "hero",
+          variant: "default",
+          x: 100,
+          y: 200,
+        },
+      ],
+    });
+    document.tileSets.characters.image = testTileSetImage;
+
+    const objectType = document.objectTypes.hero;
+    const variant = objectType.variants.default;
+    const placement = document.children[0] as ObjectPlacement;
+
+    expect(objectType).toBeInstanceOf(ObjectType);
+    expect(objectType).toMatchObject({
+      id: "hero",
+      name: "Hero",
+      description: "The player character",
+      width: 16,
+      height: 8,
+      emptyTileBackgroundColor: "rgba(255, 0, 0, 1)",
+      customProperties: { speed: { name: "Speed" } },
+    });
+    expect(variant).toBeInstanceOf(ObjectTypeVariant);
+    expect(variant).toMatchObject({
+      id: "default",
+      name: "Default",
+      tileOriginX: 3,
+      tileOriginY: 4,
+    });
+    expect(variant.tile).toBe(document.tiles.hero);
+    expect(placement.objectType).toBe(objectType);
+    expect(placement.variant).toBe(variant);
+    expect(placement.getRenderData()).toEqual([
+      {
+        ...createExpectedInstruction(
+          [0, 0, 8, 8],
+          [
+            [97, 196, 8, 8],
+            [105, 196, 8, 8],
+          ],
+        ),
+        imageUrl: "/characters.png",
+      },
+    ]);
+    expect(document.getRenderPlan()[0]).toMatchObject({
+      entity: { id: "player" },
+      renderData: [
+        {
+          source: [0, 0, 8, 8],
+          dests: [
+            [97, 196, 8, 8],
+            [105, 196, 8, 8],
+          ],
+        },
+      ],
+    });
+  });
+
+  test("keeps unresolved legacy Object references usable", () => {
+    const placement = new ObjectPlacement({
+      id: "legacy-object",
+      type: "Object",
+      objectType: "missing",
+      variant: "missing",
+      x: 0,
+      y: 0,
+    });
+
+    expect(placement.objectType).toBeUndefined();
+    expect(placement.variant).toBeUndefined();
+    expect(placement.getRenderData()).toEqual([]);
+  });
+
+  test("hydrates component definitions and Object Type components", () => {
+    const document = buildDocument({
+      documentJson: {
+        name: "Component document",
+        componentDefinitions: {
+          keyboardMovement: {
+            name: "Keyboard Movement",
+            fields: {
+              key: { name: "Key", type: "string" },
+              held: { name: "Key State", type: "string" },
+              movementX: { name: "Movement X", type: "number" },
+              acceleration: { name: "Acceleration", type: "number" },
+            },
+          },
+        },
+        objectTypes: {
+          hero: {
+            name: "Hero",
+            width: 64,
+            height: 64,
+            components: {
+              keyboardMovement: [
+                {
+                  criterion: { type: "always" },
+                  values: [
+                    {
+                      key: "right",
+                      held: "held",
+                      movementX: 100,
+                      acceleration: 100,
+                    },
+                    {
+                      key: "left",
+                      held: "held",
+                      movementX: -100,
+                      acceleration: 100,
+                    },
+                  ],
+                },
+                {
+                  criterion: { type: "when-state", state: "running" },
+                  values: [],
+                },
+              ],
+            },
+          },
+        },
+      },
+      assets: {},
+    });
+
+    const definition = document.componentDefinitions.keyboardMovement;
+    const components = document.objectTypes.hero.components.keyboardMovement;
+
+    expect(definition).toBeInstanceOf(ComponentDefinition);
+    expect(definition).toMatchObject({
+      id: "keyboardMovement",
+      name: "Keyboard Movement",
+      fields: {
+        key: { name: "Key", type: "string" },
+        acceleration: { name: "Acceleration", type: "number" },
+      },
+    });
+    expect(components).toHaveLength(2);
+    expect(components[0]).toBeInstanceOf(ObjectTypeComponent);
+    expect(components[0]).toMatchObject({
+      definitionId: "keyboardMovement",
+      criterion: { type: "always" },
+      values: [
+        {
+          key: "right",
+          held: "held",
+          movementX: 100,
+          acceleration: 100,
+        },
+        {
+          key: "left",
+          held: "held",
+          movementX: -100,
+          acceleration: 100,
+        },
+      ],
+    });
+    expect(components[0].definition).toBe(definition);
+    expect(components[1]).toMatchObject({
+      criterion: { type: "when-state", state: "running" },
+      values: [],
+    });
+    expect(document.getRenderPlan()).toEqual([]);
+  });
+
+  test("defaults component collections to empty objects", () => {
+    const document = new SpritedeckDocument({ name: "No components" });
+    const objectType = new ObjectType(
+      "hero",
+      { name: "Hero", width: 16, height: 16 },
+      {},
+    );
+
+    expect(document.componentDefinitions).toEqual({});
+    expect(objectType.components).toEqual({});
+  });
+
+  test("rejects Object Type components with missing definitions", () => {
+    expect(() =>
+      buildDocument({
+        documentJson: {
+          name: "Invalid components",
+          objectTypes: {
+            hero: {
+              name: "Hero",
+              width: 16,
+              height: 16,
+              components: {
+                input: [
+                  { criterion: { type: "always" }, values: [{ key: "R" }] },
+                ],
+              },
+            },
+          },
+        },
+        assets: {},
+      }),
+    ).toThrow(
+      'Invalid Spritedeck export: object type "hero" references missing component definition "input".',
+    );
+  });
+
+  test("rejects malformed Object Type component entries", () => {
+    expect(() =>
+      buildDocument({
+        documentJson: {
+          name: "Invalid component entry",
+          componentDefinitions: {
+            input: { name: "Input", fields: {} },
+          },
+          objectTypes: {
+            hero: {
+              name: "Hero",
+              width: 16,
+              height: 16,
+              components: {
+                input: [{ criterion: {}, values: [] }],
+              },
+            },
+          },
+        },
+        assets: {},
+      }),
+    ).toThrow(
+      'Invalid Spritedeck export: component "input" on object type "hero" must have a typed criterion and values array containing objects.',
+    );
+  });
+
+  test("rejects the legacy single-object component values shape", () => {
+    expect(() =>
+      buildDocument({
+        documentJson: {
+          name: "Legacy component values",
+          componentDefinitions: {
+            input: { name: "Input", fields: {} },
+          },
+          objectTypes: {
+            hero: {
+              name: "Hero",
+              width: 16,
+              height: 16,
+              components: {
+                input: [
+                  { criterion: { type: "always" }, values: { key: "R" } },
+                ],
+              },
+            },
+          },
+        },
+        assets: {},
+      }),
+    ).toThrow(
+      'Invalid Spritedeck export: component "input" on object type "hero" must have a typed criterion and values array containing objects.',
+    );
+  });
+
+  test("rejects invalid entries in component values arrays", () => {
+    expect(() =>
+      buildDocument({
+        documentJson: {
+          name: "Invalid component value set",
+          componentDefinitions: {
+            input: { name: "Input", fields: {} },
+          },
+          objectTypes: {
+            hero: {
+              name: "Hero",
+              width: 16,
+              height: 16,
+              components: {
+                input: [{ criterion: { type: "always" }, values: ["invalid"] }],
+              },
+            },
+          },
+        },
+        assets: {},
+      }),
+    ).toThrow(
+      'Invalid Spritedeck export: component "input" on object type "hero" must have a typed criterion and values array containing objects.',
+    );
   });
 });
 

@@ -5,6 +5,7 @@
 Client SDK for fetching, building, and hydrating Spritedeck documents.
 
 Install with NPM:
+
 ```
 npm install spritedeck@latest
 ```
@@ -16,9 +17,8 @@ Draw the content of a Room to an HTML `canvas` element.
 [Demo on CodePen](https://codepen.io/editor/punkydrewster713/pen/01a1fa3d-a959-739a-8fcd-30e380340448/4672d32ab2ad3f5079da8be101644758)
 
 ```ts
-
-import { buildDocument, Room } from 'spritedeck';
-import documentJson from './content.export.json'; /* Your code export content here */
+import { buildDocument, Room } from "spritedeck";
+import documentJson from "./content.export.json"; /* Your code export content here */
 
 const initSpritedeckDrawing = async () => {
   /* Create a Spritedeck document from the exported JSON */
@@ -31,7 +31,9 @@ const initSpritedeckDrawing = async () => {
   await spritedeckDocument.loadAssets();
 
   /* Size the canvas to the first room in the document */
-  const room = spritedeckDocument.children.find((child) => child instanceof Room);
+  const room = spritedeckDocument.children.find(
+    (child) => child instanceof Room,
+  );
   const canvas = document.querySelector("#some-canvas-element");
   canvas.width = room.width;
   canvas.height = room.height;
@@ -48,9 +50,7 @@ const initSpritedeckDrawing = async () => {
 };
 
 initSpritedeckDrawing().catch(console.error);
-
 ```
-
 
 ## Live documents
 
@@ -71,10 +71,11 @@ const document = await client.fetchDocument({
 ```
 
 `document` is a hydrated `SpritedeckDocument` instance. It exposes document
-metadata plus hydrated tile sets, tiles, markers, and child objects:
+metadata plus hydrated tile sets, tiles, Object Types, markers, and child
+objects:
 
 ```ts
-import { Rectangle, Room } from "spritedeck";
+import { ObjectPlacement, Rectangle, Room } from "spritedeck";
 
 console.log(document.id, document.name);
 
@@ -86,6 +87,11 @@ for (const child of document.children) {
   }
 
   if (child instanceof Rectangle) {
+    const renderData = child.getRenderData();
+  }
+
+  if (child instanceof ObjectPlacement) {
+    console.log(child.objectType?.name, child.variant?.name);
     const renderData = child.getRenderData();
   }
 }
@@ -108,7 +114,7 @@ for (const item of document.getRenderPlan()) {
   }
 
   if (item.phase === "layer" && item.renderData.length === 0) {
-    // Render semantic entities such as Objects and Paths in your game.
+    // Render semantic entities without SDK render data, such as Paths.
     renderGameEntity(item.entity);
   }
 
@@ -327,6 +333,8 @@ interface SpritedeckDocumentData {
   name: string;
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
+  objectTypes?: Record<string, ObjectTypeData>;
+  componentDefinitions?: Record<string, ComponentDefinitionData>;
   layerOrder?: "top-to-bottom";
   layers?: DocumentLayerData[];
   markers?: unknown[];
@@ -339,6 +347,8 @@ class SpritedeckDocument {
   readonly name: string;
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
+  readonly objectTypes: Record<string, ObjectType>;
+  readonly componentDefinitions: Record<string, ComponentDefinition>;
   readonly layerOrder: "top-to-bottom";
   readonly layers: DocumentLayer[];
   readonly markers: unknown[];
@@ -367,6 +377,7 @@ interface RoomData {
   y?: number;
   w?: number;
   h?: number;
+  customProperties?: Record<string, unknown>;
   children?: DocumentChildData[];
 }
 
@@ -378,6 +389,7 @@ class Room {
   readonly y?: number;
   readonly width?: number;
   readonly height?: number;
+  readonly customProperties: Record<string, unknown>;
   readonly children: DocumentChild[];
 }
 
@@ -389,6 +401,7 @@ interface RectangleData {
   w: number;
   h: number;
   tile?: string | null;
+  customProperties?: Record<string, unknown>;
 }
 
 class Rectangle {
@@ -399,6 +412,7 @@ class Rectangle {
   readonly width: number;
   readonly height: number;
   readonly tile?: Tile;
+  readonly customProperties: Record<string, unknown>;
 
   getRenderData(): RenderData[];
 }
@@ -421,12 +435,16 @@ class ObjectPlacement {
   readonly type: "Object";
   readonly objectTypeId: string;
   readonly variantId: string | null;
+  readonly objectType?: ObjectType;
+  readonly variant?: ObjectTypeVariant;
   readonly x: number;
   readonly y: number;
   readonly width?: number;
   readonly height?: number;
   readonly events: SpritedeckEvent[];
   readonly customProperties: Record<string, unknown>;
+
+  getRenderData(): RenderData[];
 }
 
 interface PathData {
@@ -439,6 +457,120 @@ class Path {
   readonly type: "Path";
 }
 ```
+
+### Object Types
+
+Object Type and variant IDs are the export keys from Spritedeck. Variants hold
+hydrated `Tile` references, and Object placements hold hydrated references back
+to their Object Type and selected variant. `ObjectPlacement#getRenderData()`
+uses the placement size (or the Object Type's default size), the variant's tile,
+and its tile origin to produce the same render instructions as Rectangles.
+
+```ts
+interface ObjectTypeData {
+  name: string;
+  description?: string;
+  width: number;
+  height: number;
+  canResizeX?: boolean;
+  canResizeY?: boolean;
+  emptyTileBackgroundColor?: string;
+  customProperties?: Record<string, { name: string }>;
+  variants?: Record<string, ObjectTypeVariantData>;
+  components?: Record<string, ObjectTypeComponentData[]>;
+}
+
+interface ObjectTypeVariantData {
+  name: string;
+  tile?: string | null;
+  tileOriginX?: number;
+  tileOriginY?: number;
+  canResizeX?: boolean;
+  canResizeY?: boolean;
+}
+
+class ObjectType {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly width: number;
+  readonly height: number;
+  readonly canResizeX: boolean;
+  readonly canResizeY: boolean;
+  readonly emptyTileBackgroundColor: string;
+  readonly customProperties: Record<string, { name: string }>;
+  readonly variants: Record<string, ObjectTypeVariant>;
+  readonly components: Record<string, ObjectTypeComponent[]>;
+}
+
+class ObjectTypeVariant {
+  readonly id: string;
+  readonly name: string;
+  readonly tile?: Tile;
+  readonly tileOriginX: number;
+  readonly tileOriginY: number;
+  readonly canResizeX: boolean;
+  readonly canResizeY: boolean;
+}
+```
+
+When a variant has no tile, `getRenderData()` returns an empty array. Renderers
+can use `placement.objectType?.emptyTileBackgroundColor` for the same fallback
+color shown by Spritedeck.
+
+### Object Type Components
+
+Component definitions describe the fields provided by a component. Object
+Types contain the configured component values, grouped by definition ID. Each
+hydrated component references its document-level definition.
+
+```ts
+interface ComponentDefinitionFieldData {
+  name: string;
+  type: string;
+}
+
+interface ComponentDefinitionData {
+  name: string;
+  fields: Record<string, ComponentDefinitionFieldData>;
+}
+
+class ComponentDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly fields: Record<string, ComponentDefinitionFieldData>;
+}
+
+interface ObjectTypeComponentData {
+  criterion: {
+    type: string;
+    [key: string]: unknown;
+  };
+  values: Record<string, unknown>[];
+}
+
+class ObjectTypeComponent {
+  readonly definitionId: string;
+  readonly definition?: ComponentDefinition;
+  readonly criterion: ObjectTypeComponentData["criterion"];
+  readonly values: Record<string, unknown>[];
+}
+```
+
+For example:
+
+```ts
+const inputDefinition = document.componentDefinitions.input;
+const input = document.objectTypes.hero.components.input[0];
+
+console.log(input.definition === inputDefinition); // true
+console.log(input.criterion); // { type: "always" }
+console.log(input.values[0]); // { key: "right", held: "held", ... }
+console.log(input.values[1]); // { key: "left", held: "held", ... }
+```
+
+Criterion properties, field type names, and component values are preserved as
+exported so clients can support new component kinds without an SDK update.
 
 ### Tiles and Rendering
 

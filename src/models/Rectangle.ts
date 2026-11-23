@@ -34,6 +34,7 @@ export interface RectangleData {
   tile?: string | null;
   layerId?: string;
   background?: string;
+  customProperties?: Record<string, unknown>;
   stamps?: StampData[];
 }
 
@@ -47,6 +48,7 @@ export class Rectangle {
   readonly tile?: Tile;
   readonly layerId?: string;
   readonly background?: string;
+  readonly customProperties: Record<string, unknown>;
   readonly stamps: Stamp[];
 
   constructor(data: RectangleData, context: HydrationContext) {
@@ -58,6 +60,7 @@ export class Rectangle {
     this.tile = data.tile ? context.tiles[data.tile] : undefined;
     this.layerId = data.layerId;
     this.background = data.background;
+    this.customProperties = data.customProperties ?? {};
     this.stamps = (data.stamps ?? []).map(
       (stamp) => new Stamp(stamp, context.tileSets ?? {}),
     );

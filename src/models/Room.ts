@@ -15,6 +15,7 @@ export interface RoomData {
   y?: number;
   w?: number;
   h?: number;
+  customProperties?: Record<string, unknown>;
   stamps?: StampData[];
   children?: DocumentChildData[];
 }
@@ -27,6 +28,7 @@ export class Room {
   readonly y?: number;
   readonly width?: number;
   readonly height?: number;
+  readonly customProperties: Record<string, unknown>;
   readonly children: DocumentChild[];
   readonly stamps: Stamp[];
 
@@ -37,6 +39,7 @@ export class Room {
     this.y = data.y;
     this.width = data.w;
     this.height = data.h;
+    this.customProperties = data.customProperties ?? {};
     this.stamps = (data.stamps ?? []).map(
       (stamp) => new Stamp(stamp, context.tileSets ?? {}),
     );
