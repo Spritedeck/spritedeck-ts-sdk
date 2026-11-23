@@ -10,6 +10,10 @@ import { ObjectPlacement } from "./ObjectPlacement";
 import { ObjectType, type ObjectTypeData } from "./ObjectType";
 import { Rectangle, type RenderData } from "./Rectangle";
 import { Room } from "./Room";
+import {
+  ComponentDefinition,
+  type ComponentDefinitionData,
+} from "./ComponentDefinition";
 
 export type LayerOrder = "top-to-bottom";
 
@@ -46,6 +50,7 @@ export interface SpritedeckDocumentData {
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
   objectTypes?: Record<string, ObjectTypeData>;
+  componentDefinitions?: Record<string, ComponentDefinitionData>;
   layerOrder?: LayerOrder;
   layers?: DocumentLayerData[];
   markers?: unknown[];
@@ -74,6 +79,7 @@ export class SpritedeckDocument {
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
   readonly objectTypes: Record<string, ObjectType>;
+  readonly componentDefinitions: Record<string, ComponentDefinition>;
   readonly layerOrder: LayerOrder;
   readonly layers: DocumentLayer[];
   readonly markers: unknown[];
@@ -103,10 +109,15 @@ export class SpritedeckDocument {
         new Tile(id, tile, this.tileSets),
       ]),
     );
+    this.componentDefinitions = Object.fromEntries(
+      Object.entries(data.componentDefinitions ?? {}).map(
+        ([id, definition]) => [id, new ComponentDefinition(id, definition)],
+      ),
+    );
     this.objectTypes = Object.fromEntries(
       Object.entries(data.objectTypes ?? {}).map(([id, objectType]) => [
         id,
-        new ObjectType(id, objectType, this.tiles),
+        new ObjectType(id, objectType, this.tiles, this.componentDefinitions),
       ]),
     );
     this.layerOrder = data.layerOrder ?? "top-to-bottom";

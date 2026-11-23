@@ -334,6 +334,7 @@ interface SpritedeckDocumentData {
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
   objectTypes?: Record<string, ObjectTypeData>;
+  componentDefinitions?: Record<string, ComponentDefinitionData>;
   layerOrder?: "top-to-bottom";
   layers?: DocumentLayerData[];
   markers?: unknown[];
@@ -347,6 +348,7 @@ class SpritedeckDocument {
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
   readonly objectTypes: Record<string, ObjectType>;
+  readonly componentDefinitions: Record<string, ComponentDefinition>;
   readonly layerOrder: "top-to-bottom";
   readonly layers: DocumentLayer[];
   readonly markers: unknown[];
@@ -471,6 +473,7 @@ interface ObjectTypeData {
   emptyTileBackgroundColor?: string;
   customProperties?: Record<string, { name: string }>;
   variants?: Record<string, ObjectTypeVariantData>;
+  components?: Record<string, ObjectTypeComponentData[]>;
 }
 
 interface ObjectTypeVariantData {
@@ -493,6 +496,7 @@ class ObjectType {
   readonly emptyTileBackgroundColor: string;
   readonly customProperties: Record<string, { name: string }>;
   readonly variants: Record<string, ObjectTypeVariant>;
+  readonly components: Record<string, ObjectTypeComponent[]>;
 }
 
 class ObjectTypeVariant {
@@ -509,6 +513,60 @@ class ObjectTypeVariant {
 When a variant has no tile, `getRenderData()` returns an empty array. Renderers
 can use `placement.objectType?.emptyTileBackgroundColor` for the same fallback
 color shown by Spritedeck.
+
+### Object Type Components
+
+Component definitions describe the fields provided by a component. Object
+Types contain the configured component values, grouped by definition ID. Each
+hydrated component references its document-level definition.
+
+```ts
+interface ComponentDefinitionFieldData {
+  name: string;
+  type: string;
+}
+
+interface ComponentDefinitionData {
+  name: string;
+  fields: Record<string, ComponentDefinitionFieldData>;
+}
+
+class ComponentDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly fields: Record<string, ComponentDefinitionFieldData>;
+}
+
+interface ObjectTypeComponentData {
+  criterion: {
+    type: string;
+    [key: string]: unknown;
+  };
+  values: Record<string, unknown>[];
+}
+
+class ObjectTypeComponent {
+  readonly definitionId: string;
+  readonly definition?: ComponentDefinition;
+  readonly criterion: ObjectTypeComponentData["criterion"];
+  readonly values: Record<string, unknown>[];
+}
+```
+
+For example:
+
+```ts
+const inputDefinition = document.componentDefinitions.input;
+const input = document.objectTypes.hero.components.input[0];
+
+console.log(input.definition === inputDefinition); // true
+console.log(input.criterion); // { type: "always" }
+console.log(input.values[0]); // { key: "right", held: "held", ... }
+console.log(input.values[1]); // { key: "left", held: "held", ... }
+```
+
+Criterion properties, field type names, and component values are preserved as
+exported so clients can support new component kinds without an SDK update.
 
 ### Tiles and Rendering
 

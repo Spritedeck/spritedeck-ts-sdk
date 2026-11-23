@@ -104,6 +104,14 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
   if (data.objectTypes !== undefined && !isRecord(data.objectTypes)) {
     throw new SpritedeckExportError("`objectTypes` must be an object.");
   }
+  if (
+    data.componentDefinitions !== undefined &&
+    !isRecord(data.componentDefinitions)
+  ) {
+    throw new SpritedeckExportError(
+      "`componentDefinitions` must be an object.",
+    );
+  }
   if (data.layerOrder !== undefined && data.layerOrder !== "top-to-bottom") {
     throw new SpritedeckExportError('`layerOrder` must be "top-to-bottom".');
   }
@@ -127,6 +135,32 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
       throw new SpritedeckExportError(
         `tile "${tileId}" references missing tile set "${tile.tileSet}".`,
       );
+    }
+  }
+
+  for (const [definitionId, definition] of Object.entries(
+    data.componentDefinitions ?? {},
+  )) {
+    if (
+      !isRecord(definition) ||
+      !isNonEmptyString(definition.name) ||
+      !isRecord(definition.fields)
+    ) {
+      throw new SpritedeckExportError(
+        `component definition "${definitionId}" must have a name and fields object.`,
+      );
+    }
+
+    for (const [fieldId, field] of Object.entries(definition.fields)) {
+      if (
+        !isRecord(field) ||
+        !isNonEmptyString(field.name) ||
+        !isNonEmptyString(field.type)
+      ) {
+        throw new SpritedeckExportError(
+          `field "${fieldId}" on component definition "${definitionId}" must have a name and type.`,
+        );
+      }
     }
   }
 
@@ -156,6 +190,14 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
         `object type "${objectTypeId}" custom properties must be an object.`,
       );
     }
+    if (
+      objectType.components !== undefined &&
+      !isRecord(objectType.components)
+    ) {
+      throw new SpritedeckExportError(
+        `object type "${objectTypeId}" components must be an object.`,
+      );
+    }
 
     for (const [variantId, variant] of Object.entries(
       objectType.variants ?? {},
@@ -174,6 +216,35 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
         throw new SpritedeckExportError(
           `variant "${variantId}" on object type "${objectTypeId}" references missing tile ${JSON.stringify(variant.tile)}.`,
         );
+      }
+    }
+
+    for (const [definitionId, components] of Object.entries(
+      objectType.components ?? {},
+    )) {
+      if (!(definitionId in (data.componentDefinitions ?? {}))) {
+        throw new SpritedeckExportError(
+          `object type "${objectTypeId}" references missing component definition "${definitionId}".`,
+        );
+      }
+      if (!Array.isArray(components)) {
+        throw new SpritedeckExportError(
+          `component "${definitionId}" on object type "${objectTypeId}" must be an array.`,
+        );
+      }
+
+      for (const component of components) {
+        if (
+          !isRecord(component) ||
+          !isRecord(component.criterion) ||
+          !isNonEmptyString(component.criterion.type) ||
+          !Array.isArray(component.values) ||
+          !component.values.every((valueSet) => isRecord(valueSet))
+        ) {
+          throw new SpritedeckExportError(
+            `component "${definitionId}" on object type "${objectTypeId}" must have a typed criterion and values array containing objects.`,
+          );
+        }
       }
     }
   }

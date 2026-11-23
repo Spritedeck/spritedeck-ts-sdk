@@ -1,4 +1,15 @@
 import type { Tile } from "./Tile";
+import type { ComponentDefinition } from "./ComponentDefinition";
+
+export interface ObjectTypeComponentCriterionData {
+  type: string;
+  [key: string]: unknown;
+}
+
+export interface ObjectTypeComponentData {
+  criterion: ObjectTypeComponentCriterionData;
+  values: Record<string, unknown>[];
+}
 
 export interface ObjectTypeCustomPropertyData {
   name: string;
@@ -23,6 +34,25 @@ export interface ObjectTypeData {
   emptyTileBackgroundColor?: string;
   customProperties?: Record<string, ObjectTypeCustomPropertyData>;
   variants?: Record<string, ObjectTypeVariantData>;
+  components?: Record<string, ObjectTypeComponentData[]>;
+}
+
+export class ObjectTypeComponent {
+  readonly definitionId: string;
+  readonly definition?: ComponentDefinition;
+  readonly criterion: ObjectTypeComponentCriterionData;
+  readonly values: Record<string, unknown>[];
+
+  constructor(
+    definitionId: string,
+    data: ObjectTypeComponentData,
+    componentDefinitions: Record<string, ComponentDefinition>,
+  ) {
+    this.definitionId = definitionId;
+    this.definition = componentDefinitions[definitionId];
+    this.criterion = data.criterion;
+    this.values = data.values;
+  }
 }
 
 export class ObjectTypeVariant {
@@ -60,8 +90,14 @@ export class ObjectType {
   readonly emptyTileBackgroundColor: string;
   readonly customProperties: Record<string, ObjectTypeCustomPropertyData>;
   readonly variants: Record<string, ObjectTypeVariant>;
+  readonly components: Record<string, ObjectTypeComponent[]>;
 
-  constructor(id: string, data: ObjectTypeData, tiles: Record<string, Tile>) {
+  constructor(
+    id: string,
+    data: ObjectTypeData,
+    tiles: Record<string, Tile>,
+    componentDefinitions: Record<string, ComponentDefinition> = {},
+  ) {
     this.id = id;
     this.name = data.name;
     this.description = data.description ?? "";
@@ -77,6 +113,21 @@ export class ObjectType {
         variantId,
         new ObjectTypeVariant(variantId, variant, tiles),
       ]),
+    );
+    this.components = Object.fromEntries(
+      Object.entries(data.components ?? {}).map(
+        ([definitionId, components]) => [
+          definitionId,
+          components.map(
+            (component) =>
+              new ObjectTypeComponent(
+                definitionId,
+                component,
+                componentDefinitions,
+              ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+export * from "./ComponentDefinition";
 export * from "./DocumentChild";
 export * from "./DocumentLayer";
 export * from "./SpritedeckDocument";
