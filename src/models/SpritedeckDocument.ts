@@ -45,9 +45,15 @@ export type RenderPlanItem =
   | RoomRenderPlanItem
   | MarkerRenderPlanItem;
 
+export interface GameVariableData {
+  readonly type: string;
+  readonly defaultValue: unknown;
+}
+
 export interface SpritedeckDocumentData {
   id?: string;
   name: string;
+  gameVariables?: Record<string, GameVariableData>;
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
   objectTypes?: Record<string, ObjectTypeData>;
@@ -77,6 +83,7 @@ export interface SpritedeckDocumentOptions {
 export class SpritedeckDocument {
   readonly id?: string;
   readonly name: string;
+  readonly gameVariables: Readonly<Record<string, GameVariableData>>;
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
   readonly objectTypes: Record<string, ObjectType>;
@@ -94,6 +101,7 @@ export class SpritedeckDocument {
   ) {
     this.id = data.id;
     this.name = data.name;
+    this.gameVariables = data.gameVariables ?? {};
     this.tileSets = Object.fromEntries(
       Object.entries(data.tileSets ?? {}).map(([id, originalSource]) => [
         id,

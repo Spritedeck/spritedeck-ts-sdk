@@ -51,8 +51,9 @@ afterEach(() => {
 
 describe("createClient", () => {
   test("fetches a Spritedeck document through the preferred API", async () => {
+    const gameVariables = { hp: { type: "number", defaultValue: 10 } };
     const fetchMock = vi.fn(async () =>
-      jsonResponse({ id: "doc", name: "Document" }),
+      jsonResponse({ id: "doc", name: "Document", gameVariables }),
     );
     const client = createClient({
       projectId: "project",
@@ -64,6 +65,7 @@ describe("createClient", () => {
 
     expect(document).toBeInstanceOf(SpritedeckDocument);
     expect(document).toMatchObject({ id: "doc", name: "Document" });
+    expect(document.gameVariables).toEqual(gameVariables);
   });
 
   test("fetches a document preview using the configured project and token", async () => {
@@ -631,6 +633,9 @@ describe("createClient", () => {
 describe("buildDocument", () => {
   const documentExport = {
     name: "Exported level",
+    gameVariables: {
+      hp: { type: "number", defaultValue: 10 },
+    },
     tileSets: {
       terrain: "https://images.spritedeck.com/terrain.png",
     },
@@ -671,6 +676,7 @@ describe("buildDocument", () => {
       originalSource: "https://images.spritedeck.com/terrain.png",
     });
     expect(document.userData).toEqual({ music: "forest-theme" });
+    expect(document.gameVariables).toEqual(documentExport.gameVariables);
     expect((document.children[0] as Rectangle).tile).toBe(document.tiles.grass);
   });
 
@@ -709,6 +715,23 @@ describe("buildDocument", () => {
     expect(() => buildDocument({ documentJson: null, assets: {} })).toThrow(
       SpritedeckExportError,
     );
+  });
+
+  test("exposes an empty Game Variables map for exports without definitions", () => {
+    const document = buildDocument({ documentJson: { name: "Older export" } });
+
+    expect(document.gameVariables).toEqual({});
+  });
+
+  test("rejects Game Variable definitions without a default value", () => {
+    expect(() =>
+      buildDocument({
+        documentJson: {
+          name: "Invalid export",
+          gameVariables: { hp: { type: "number" } },
+        },
+      }),
+    ).toThrow('game variable "hp" must have a type and default value.');
   });
 
   test("rejects broken tile references", () => {

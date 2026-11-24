@@ -374,9 +374,15 @@ interface SpritedeckClient {
 ### Spritedeck Document
 
 ```ts
+interface GameVariableData {
+  readonly type: string;
+  readonly defaultValue: unknown;
+}
+
 interface SpritedeckDocumentData {
   id?: string;
   name: string;
+  gameVariables?: Record<string, GameVariableData>;
   tileSets?: Record<string, string>;
   tiles?: Record<string, TileData>;
   objectTypes?: Record<string, ObjectTypeData>;
@@ -391,6 +397,7 @@ interface SpritedeckDocumentData {
 class SpritedeckDocument {
   readonly id?: string;
   readonly name: string;
+  readonly gameVariables: Readonly<Record<string, GameVariableData>>;
   readonly tileSets: Record<string, TileSet>;
   readonly tiles: Record<string, Tile>;
   readonly objectTypes: Record<string, ObjectType>;
@@ -405,6 +412,11 @@ class SpritedeckDocument {
   getRenderPlan(): RenderPlanItem[];
 }
 ```
+
+`document.gameVariables` exposes the document's Game Variable definitions by
+name. For example, `document.gameVariables.hp?.defaultValue` returns `10` for
+an `hp` definition of `{ type: "number", defaultValue: 10 }`. The SDK preserves
+the exported values as-is. Documents without definitions expose an empty object.
 
 `userData` is preserved without interpretation by the SDK and is the safe
 extension point for game-specific document metadata.

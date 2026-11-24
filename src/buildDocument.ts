@@ -93,6 +93,20 @@ function validateDocumentData(data: SpritedeckDocumentData): void {
   if (!isNonEmptyString(data.name)) {
     throw new SpritedeckExportError("`name` must be a non-empty string.");
   }
+  if (data.gameVariables !== undefined && !isRecord(data.gameVariables)) {
+    throw new SpritedeckExportError("`gameVariables` must be an object.");
+  }
+  for (const [name, variable] of Object.entries(data.gameVariables ?? {})) {
+    if (
+      !isRecord(variable) ||
+      !isNonEmptyString(variable.type) ||
+      !Object.hasOwn(variable, "defaultValue")
+    ) {
+      throw new SpritedeckExportError(
+        `game variable "${name}" must have a type and default value.`,
+      );
+    }
+  }
   if (data.tileSets !== undefined && !isStringRecord(data.tileSets)) {
     throw new SpritedeckExportError(
       "`tileSets` must map asset IDs to source strings.",
