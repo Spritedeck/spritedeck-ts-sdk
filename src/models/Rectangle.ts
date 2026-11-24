@@ -2,10 +2,10 @@ import type { HydrationContext } from "./DocumentChild";
 import type {
   SourceRect,
   Tile,
-  TileFrameData,
   TileFrameLayerData,
   TileSourceData,
 } from "./Tile";
+import { DEFAULT_TILE_FRAME_DURATION } from "./Tile";
 import { Stamp, type StampData } from "./Stamp";
 
 export type RenderRect = [x: number, y: number, width: number, height: number];
@@ -15,6 +15,11 @@ export interface RenderData {
   imageUrl: string;
   source: SourceRect;
   dests: RenderRect[];
+}
+
+export interface RenderFrame {
+  renderData: RenderData[];
+  duration: number;
 }
 
 interface RenderInstruction {
@@ -67,18 +72,43 @@ export class Rectangle {
   }
 
   getRenderData(): RenderData[] {
-    return [
-      ...groupRenderData(this.getRenderInstructions()),
-      ...this.getStampRenderData(),
-    ];
+    return this.getRenderFrames()[0]?.renderData ?? [];
+  }
+
+  getRenderFrames(): RenderFrame[] {
+    const stampRenderData = this.getStampRenderData();
+    const animationFrames = this.tile?.animation.frames ?? [];
+
+    if (animationFrames.length === 0) {
+      return stampRenderData.length > 0
+        ? [
+            {
+              renderData: stampRenderData,
+              duration: DEFAULT_TILE_FRAME_DURATION,
+            },
+          ]
+        : [];
+    }
+
+    return animationFrames.map((frame) => ({
+      duration: frame.duration,
+      renderData: [
+        ...frame.layers.flatMap((layer) =>
+          groupRenderData(this.getRenderInstructions(layer)),
+        ),
+        ...stampRenderData,
+      ],
+    }));
   }
 
   getStampRenderData(): RenderData[] {
     return this.stamps.flatMap((stamp) => stamp.getRenderData(this.x, this.y));
   }
 
-  private getRenderInstructions(): RenderInstruction[] {
-    if (!this.tile?.tileSet?.image || this.tile.frames.length === 0) {
+  private getRenderInstructions(
+    layer: TileFrameLayerData,
+  ): RenderInstruction[] {
+    if (!this.tile?.tileSet?.image) {
       return [];
     }
 
@@ -88,41 +118,25 @@ export class Rectangle {
 
     switch (patternType) {
       case "NineSlice":
-        return getNineSliceInstructions(
-          this,
-          this.tile.frames,
-          image,
-          imageUrl,
-        );
+        return getNineSliceInstructions(this, layer, image, imageUrl);
       case "VerticalThree":
-        return getVerticalThreeInstructions(
-          this,
-          this.tile.frames,
-          image,
-          imageUrl,
-        );
+        return getVerticalThreeInstructions(this, layer, image, imageUrl);
       case "HorizontalThree":
-        return getHorizontalThreeInstructions(
-          this,
-          this.tile.frames,
-          image,
-          imageUrl,
-        );
+        return getHorizontalThreeInstructions(this, layer, image, imageUrl);
       case "Stamp":
-        return getStampInstructions(this, this.tile.frames, image, imageUrl);
+        return getStampInstructions(this, layer, image, imageUrl);
       case "Adaptive":
-        return getAdaptiveInstructions(this, this.tile.frames, image, imageUrl);
+        return getAdaptiveInstructions(this, layer, image, imageUrl);
     }
   }
 }
 
 function getAdaptiveInstructions(
   rectangle: Rectangle,
-  frames: TileFrameData[],
+  layer: TileFrameLayerData,
   image: HTMLImageElement,
   imageUrl: string,
 ): RenderInstruction[] {
-  const layer = getFirstLayer(frames);
   const solo = getLayerSource(layer, "solo");
   const horizontalLeft = getLayerSource(layer, "h3l");
   const verticalTop = getLayerSource(layer, "v3t");
@@ -157,26 +171,24 @@ function getAdaptiveInstructions(
     );
   }
 
-  return getNineSliceInstructions(rectangle, frames, image, imageUrl);
+  return getNineSliceInstructions(rectangle, layer, image, imageUrl);
 }
 
 function getNineSliceInstructions(
   rectangle: Rectangle,
-  frames: TileFrameData[],
+  layer: TileFrameLayerData,
   image: HTMLImageElement,
   imageUrl: string,
 ): RenderInstruction[] {
-  const layer = getFirstLayer(frames);
-  const legacySources = frames.filter(isTileSourceData);
-  const tl = getLayerSource(layer, "tl") ?? legacySources[0];
-  const tm = getLayerSource(layer, "tm") ?? legacySources[1];
-  const tr = getLayerSource(layer, "tr") ?? legacySources[2];
-  const l = getLayerSource(layer, "l") ?? legacySources[3];
-  const m = getLayerSource(layer, "m") ?? legacySources[4];
-  const r = getLayerSource(layer, "r") ?? legacySources[5];
-  const bl = getLayerSource(layer, "bl") ?? legacySources[6];
-  const bm = getLayerSource(layer, "bm") ?? legacySources[7];
-  const br = getLayerSource(layer, "br") ?? legacySources[8];
+  const tl = getLayerSource(layer, "tl");
+  const tm = getLayerSource(layer, "tm");
+  const tr = getLayerSource(layer, "tr");
+  const l = getLayerSource(layer, "l");
+  const m = getLayerSource(layer, "m");
+  const r = getLayerSource(layer, "r");
+  const bl = getLayerSource(layer, "bl");
+  const bm = getLayerSource(layer, "bm");
+  const br = getLayerSource(layer, "br");
 
   if (!tl || !tm || !tr || !l || !m || !r || !bl || !bm || !br) {
     return [];
@@ -253,11 +265,10 @@ function getNineSliceInstructions(
 
 function getVerticalThreeInstructions(
   rectangle: Rectangle,
-  frames: TileFrameData[],
+  layer: TileFrameLayerData,
   image: HTMLImageElement,
   imageUrl: string,
 ): RenderInstruction[] {
-  const layer = getFirstLayer(frames);
   const top = getLayerSource(layer, "tl");
   const middle = getLayerSource(layer, "l");
   const bottom = getLayerSource(layer, "bl");
@@ -312,11 +323,10 @@ function getThreePartVerticalInstructions(
 
 function getHorizontalThreeInstructions(
   rectangle: Rectangle,
-  frames: TileFrameData[],
+  layer: TileFrameLayerData,
   image: HTMLImageElement,
   imageUrl: string,
 ): RenderInstruction[] {
-  const layer = getFirstLayer(frames);
   const left = getLayerSource(layer, "tl");
   const middle = getLayerSource(layer, "tm");
   const right = getLayerSource(layer, "tr");
@@ -371,15 +381,14 @@ function getThreePartHorizontalInstructions(
 
 function getStampInstructions(
   rectangle: Rectangle,
-  frames: TileFrameData[],
+  layer: TileFrameLayerData,
   image: HTMLImageElement,
   imageUrl: string,
 ): RenderInstruction[] {
-  const layer = getFirstLayer(frames);
   const frame =
     getLayerSource(layer, "m") ??
-    getFirstLayerSource(layer) ??
-    frames.find(isTileSourceData);
+    getLayerSource(layer, "solo") ??
+    getFirstLayerSource(layer);
 
   if (!frame) {
     return [];
@@ -422,20 +431,8 @@ function rectToDest(rectangle: Rectangle): RenderRect {
   return [rectangle.x, rectangle.y, rectangle.width, rectangle.height];
 }
 
-function getFirstLayer(
-  frames: TileFrameData[],
-): TileFrameLayerData | undefined {
-  const frame = frames[0];
-
-  if (!frame || isTileSourceData(frame)) {
-    return undefined;
-  }
-
-  return frame.layers?.[0];
-}
-
 function getLayerSource(
-  layer: TileFrameLayerData | undefined,
+  layer: TileFrameLayerData,
   key: keyof TileFrameLayerData,
 ): TileSourceData | undefined {
   const source = layer?.[key];
@@ -447,7 +444,7 @@ function getLayerSource(
   return sourceRectToData(source);
 }
 
-function hasOnlySoloSource(layer: TileFrameLayerData | undefined): boolean {
+function hasOnlySoloSource(layer: TileFrameLayerData): boolean {
   return Boolean(
     layer?.solo &&
     Object.entries(layer).every(
@@ -457,9 +454,9 @@ function hasOnlySoloSource(layer: TileFrameLayerData | undefined): boolean {
 }
 
 function getFirstLayerSource(
-  layer: TileFrameLayerData | undefined,
+  layer: TileFrameLayerData,
 ): TileSourceData | undefined {
-  const source = layer ? Object.values(layer)[0] : undefined;
+  const source = Object.values(layer)[0];
 
   if (!source) {
     return undefined;
@@ -470,10 +467,6 @@ function getFirstLayerSource(
 
 function sourceRectToData([x, y, w, h]: SourceRect): TileSourceData {
   return { x, y, w, h };
-}
-
-function isTileSourceData(frame: TileFrameData): frame is TileSourceData {
-  return "x" in frame && "y" in frame && "w" in frame && "h" in frame;
 }
 
 function groupRenderData(renderData: RenderInstruction[]): RenderData[] {

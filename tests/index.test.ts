@@ -3,7 +3,9 @@ import {
   buildDocument,
   ComponentDefinition,
   createClient,
+  DEFAULT_TILE_FRAME_DURATION,
   DocumentPreview,
+  getFrameIndexAt,
   ObjectPlacement,
   ObjectType,
   ObjectTypeComponent,
@@ -1470,6 +1472,173 @@ describe("Rectangle#getRenderData", () => {
     );
 
     expect(rectangle.getRenderData()).toEqual([]);
+  });
+});
+
+describe("tile animation", () => {
+  test("normalizes modern animation frames and defaults playback and duration", () => {
+    const tile = new Tile(
+      "animated",
+      {
+        tileSet: "terrain",
+        patternType: "Stamp",
+        frames: [
+          { delayAfter: 120, layers: [{ solo: [0, 0, 8, 8] }] },
+          { layers: [{ solo: [8, 0, 8, 8] }] },
+        ],
+      },
+      {},
+    );
+
+    expect(tile.animation).toEqual({
+      playback: "loop",
+      totalDuration: 120 + DEFAULT_TILE_FRAME_DURATION,
+      frames: [
+        { duration: 120, layers: [{ solo: [0, 0, 8, 8] }] },
+        {
+          duration: DEFAULT_TILE_FRAME_DURATION,
+          layers: [{ solo: [8, 0, 8, 8] }],
+        },
+      ],
+    });
+  });
+
+  test("collapses legacy pattern pieces into one normalized frame", () => {
+    const tile = new Tile(
+      "legacy-nine-slice",
+      {
+        tileSet: "terrain",
+        patternType: "NineSlice",
+        frames: [
+          { x: 0, y: 0, w: 8, h: 8 },
+          { x: 8, y: 0, w: 8, h: 8 },
+          { x: 16, y: 0, w: 8, h: 8 },
+          { x: 0, y: 8, w: 8, h: 8 },
+          { x: 8, y: 8, w: 8, h: 8 },
+          { x: 16, y: 8, w: 8, h: 8 },
+          { x: 0, y: 16, w: 8, h: 8 },
+          { x: 8, y: 16, w: 8, h: 8 },
+          { x: 16, y: 16, w: 8, h: 8 },
+        ],
+      },
+      {},
+    );
+
+    expect(tile.animation.frames).toHaveLength(1);
+    expect(tile.animation.frames[0]?.layers[0]).toEqual({
+      tl: [0, 0, 8, 8],
+      tm: [8, 0, 8, 8],
+      tr: [16, 0, 8, 8],
+      l: [0, 8, 8, 8],
+      m: [8, 8, 8, 8],
+      r: [16, 8, 8, 8],
+      bl: [0, 16, 8, 8],
+      bm: [8, 16, 8, 8],
+      br: [16, 16, 8, 8],
+    });
+  });
+
+  test("renders every frame and exposes the first frame through the render plan", () => {
+    const document = new SpritedeckDocument({
+      name: "Animated",
+      tileSets: { terrain: "/terrain.png" },
+      tiles: {
+        water: {
+          tileSet: "terrain",
+          patternType: "Stamp",
+          frames: [
+            { delayAfter: 100, layers: [{ solo: [0, 0, 8, 8] }] },
+            { delayAfter: 150, layers: [{ solo: [8, 0, 8, 8] }] },
+          ],
+        },
+      },
+      children: [
+        {
+          id: "water",
+          type: "Rectangle",
+          x: 10,
+          y: 20,
+          w: 8,
+          h: 8,
+          tile: "water",
+        },
+      ],
+    });
+    document.tileSets.terrain.image = testTileSetImage;
+    const rectangle = document.children[0] as Rectangle;
+    const frames = rectangle.getRenderFrames();
+
+    expect(frames).toMatchObject([
+      {
+        duration: 100,
+        renderData: [{ source: [0, 0, 8, 8], dests: [[10, 20, 8, 8]] }],
+      },
+      {
+        duration: 150,
+        renderData: [{ source: [8, 0, 8, 8], dests: [[10, 20, 8, 8]] }],
+      },
+    ]);
+
+    const planItem = document.getRenderPlan()[0];
+    expect(planItem?.phase).toBe("layer");
+    if (planItem?.phase === "layer") {
+      expect(planItem.frames).toHaveLength(2);
+      expect(planItem.renderData).toBe(planItem.frames[0]?.renderData);
+    }
+  });
+
+  test("renders all layers in each frame without grouping across them", () => {
+    const tileSet = new TileSet("terrain", "/terrain.png");
+    tileSet.image = testTileSetImage;
+    const tile = new Tile(
+      "layered",
+      {
+        tileSet: "terrain",
+        patternType: "Stamp",
+        frames: [
+          {
+            layers: [{ solo: [0, 0, 8, 8] }, { solo: [0, 0, 8, 8] }],
+          },
+        ],
+      },
+      { terrain: tileSet },
+    );
+    const rectangle = new Rectangle(
+      {
+        id: "layered",
+        type: "Rectangle",
+        x: 0,
+        y: 0,
+        w: 8,
+        h: 8,
+        tile: tile.id,
+      },
+      { tiles: { [tile.id]: tile } },
+    );
+
+    expect(rectangle.getRenderFrames()[0]?.renderData).toHaveLength(2);
+  });
+});
+
+describe("getFrameIndexAt", () => {
+  const frames = [{ duration: 100 }, { duration: 200 }];
+
+  test.each([
+    [0, 0],
+    [99, 0],
+    [100, 1],
+    [299, 1],
+    [300, 0],
+    [400, 1],
+    [-1, 1],
+  ])("at %sms selects frame %s", (timeMs, expectedIndex) => {
+    expect(getFrameIndexAt(frames, timeMs)).toBe(expectedIndex);
+  });
+
+  test("handles empty, singleton, and invalid-duration lists", () => {
+    expect(getFrameIndexAt([], 0)).toBe(-1);
+    expect(getFrameIndexAt([{ duration: 0 }], 500)).toBe(0);
+    expect(getFrameIndexAt([{ duration: 0 }, { duration: 100 }], 200)).toBe(1);
   });
 });
 
