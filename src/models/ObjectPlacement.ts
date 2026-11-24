@@ -1,6 +1,6 @@
 import type { HydrationContext } from "./DocumentChild";
 import type { ObjectType, ObjectTypeVariant } from "./ObjectType";
-import { Rectangle, type RenderData } from "./Rectangle";
+import { Rectangle, type RenderData, type RenderFrame } from "./Rectangle";
 
 export interface SpritedeckEvent {
   requirements: SpritedeckEventTrigger[];
@@ -66,9 +66,17 @@ export class ObjectPlacement {
   }
 
   getRenderData(): RenderData[] {
+    return this.getRenderFrames()[0]?.renderData ?? [];
+  }
+
+  getRenderFrames(): RenderFrame[] {
+    return this.createRenderRectangle()?.getRenderFrames() ?? [];
+  }
+
+  private createRenderRectangle(): Rectangle | undefined {
     const tile = this.variant?.tile;
     if (!tile) {
-      return [];
+      return undefined;
     }
 
     return new Rectangle(
@@ -83,6 +91,6 @@ export class ObjectPlacement {
         layerId: this.layerId,
       },
       { tiles: { [tile.id]: tile } },
-    ).getRenderData();
+    );
   }
 }

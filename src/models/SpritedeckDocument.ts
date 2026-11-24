@@ -8,7 +8,7 @@ import { TileSet } from "./TileSet";
 import { DocumentLayer, type DocumentLayerData } from "./DocumentLayer";
 import { ObjectPlacement } from "./ObjectPlacement";
 import { ObjectType, type ObjectTypeData } from "./ObjectType";
-import { Rectangle, type RenderData } from "./Rectangle";
+import { Rectangle, type RenderData, type RenderFrame } from "./Rectangle";
 import { Room } from "./Room";
 import {
   ComponentDefinition,
@@ -23,6 +23,7 @@ export interface LayerRenderPlanItem {
   entity: Exclude<DocumentChild, Room>;
   parent: SpritedeckDocument | Room;
   renderData: RenderData[];
+  frames: RenderFrame[];
 }
 
 export interface RoomRenderPlanItem {
@@ -224,10 +225,7 @@ export class SpritedeckDocument {
         layer,
         entity: child,
         parent,
-        renderData:
-          child instanceof Rectangle || child instanceof ObjectPlacement
-            ? child.getRenderData()
-            : [],
+        ...getChildRenderPlanData(child),
       });
     }
   }
@@ -239,6 +237,21 @@ export class SpritedeckDocument {
       this.layers[0]!
     );
   }
+}
+
+function getChildRenderPlanData(child: Exclude<DocumentChild, Room>): {
+  renderData: RenderData[];
+  frames: RenderFrame[];
+} {
+  if (!(child instanceof Rectangle || child instanceof ObjectPlacement)) {
+    return { renderData: [], frames: [] };
+  }
+
+  const frames = child.getRenderFrames();
+  return {
+    frames,
+    renderData: frames[0]?.renderData ?? [],
+  };
 }
 
 /** @deprecated Use `SpritedeckDocumentData`. */

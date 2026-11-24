@@ -4,6 +4,7 @@ import { isLivePreviewFrame, receiveLivePreviewDocument } from "./livePreview";
 
 export * from "./models";
 export * from "./buildDocument";
+export * from "./animation";
 
 const DEFAULT_API_BASE_URL = "https://preview-api.spritedeck.com";
 

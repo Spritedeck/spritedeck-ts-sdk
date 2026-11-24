@@ -139,6 +139,52 @@ Rectangle stamps render after the Rectangle's base tile. Stamp positions are
 relative to their owning Rectangle or Room and are converted to document-space
 destinations by the SDK.
 
+### Rendering tile animations
+
+Layer render-plan items include every animation frame already laid out for the
+entity. Each frame has the same grouped `RenderData[]` shape as `renderData`, so
+renderers only need to select a frame by time:
+
+```ts
+import { getFrameIndexAt } from "spritedeck";
+
+const plan = document.getRenderPlan();
+
+function draw(timeMs: number) {
+  context.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (const item of plan) {
+    const frameIndex =
+      item.phase === "layer" ? getFrameIndexAt(item.frames, timeMs) : -1;
+    const renderData =
+      item.phase === "layer" && frameIndex >= 0
+        ? item.frames[frameIndex].renderData
+        : item.renderData;
+
+    for (const group of renderData) {
+      for (const destination of group.dests) {
+        context.drawImage(group.image, ...group.source, ...destination);
+      }
+    }
+  }
+
+  requestAnimationFrame(draw);
+}
+
+requestAnimationFrame(draw);
+```
+
+Animations currently loop. A missing or invalid frame duration defaults to the
+exported `DEFAULT_TILE_FRAME_DURATION` value of 200 milliseconds. Static tiles
+have one render frame. `renderData` is the same array as
+`frames[0].renderData`, preserving the original static rendering API.
+
+`Rectangle#getRenderFrames()` and `ObjectPlacement#getRenderFrames()` expose
+the same data directly. For engine-native sprite animation, `Tile#animation`
+provides normalized frame layers, durations, total duration, and playback mode.
+One tile represents one animation; use separate tiles and Object Type variants
+for states such as idle and run.
+
 `fetchDocumentPreview` and `DocumentPreview` remain available as deprecated
 aliases for compatibility.
 
@@ -415,6 +461,7 @@ class Rectangle {
   readonly customProperties: Record<string, unknown>;
 
   getRenderData(): RenderData[];
+  getRenderFrames(): RenderFrame[];
 }
 
 interface ObjectPlacementData {
@@ -445,6 +492,7 @@ class ObjectPlacement {
   readonly customProperties: Record<string, unknown>;
 
   getRenderData(): RenderData[];
+  getRenderFrames(): RenderFrame[];
 }
 
 interface PathData {
@@ -592,6 +640,17 @@ interface TileData {
   frames?: TileFrameData[];
 }
 
+interface TileAnimationFrame {
+  duration: number;
+  layers: TileFrameLayerData[];
+}
+
+interface TileAnimation {
+  frames: TileAnimationFrame[];
+  totalDuration: number;
+  playback: "loop";
+}
+
 class Tile {
   readonly id: string;
   readonly tileSet?: TileSet;
@@ -599,6 +658,7 @@ class Tile {
   readonly drawLayer?: number;
   readonly tags: string[];
   readonly frames: TileFrameData[];
+  readonly animation: TileAnimation;
 }
 
 class TileSet {
@@ -618,6 +678,18 @@ interface RenderData {
   source: SourceRect;
   dests: RenderRect[];
 }
+
+interface RenderFrame {
+  renderData: RenderData[];
+  duration: number;
+}
+
+declare const DEFAULT_TILE_FRAME_DURATION = 200;
+
+declare function getFrameIndexAt(
+  frames: readonly { duration: number }[],
+  timeMs: number,
+): number;
 ```
 
 `Adaptive` tiles automatically choose the source regions appropriate for the

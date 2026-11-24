@@ -42,6 +42,19 @@ export interface TileAnimationFrameData {
 
 export type TileFrameData = TileAnimationFrameData | TileSourceData;
 
+export const DEFAULT_TILE_FRAME_DURATION = 200;
+
+export interface TileAnimationFrame {
+  duration: number;
+  layers: TileFrameLayerData[];
+}
+
+export interface TileAnimation {
+  frames: TileAnimationFrame[];
+  totalDuration: number;
+  playback: "loop";
+}
+
 export interface TileData {
   tileSet: string;
   patternType?: PatternType;
@@ -57,6 +70,7 @@ export class Tile {
   readonly drawLayer?: number;
   readonly tags: string[];
   readonly frames: TileFrameData[];
+  readonly animation: TileAnimation;
 
   constructor(id: string, data: TileData, tileSets: Record<string, TileSet>) {
     this.id = id;
@@ -65,5 +79,115 @@ export class Tile {
     this.drawLayer = data.drawLayer;
     this.tags = data.tags ?? [];
     this.frames = data.frames ?? [];
+    const frames = normalizeAnimationFrames(this.frames, this.patternType);
+    this.animation = {
+      frames,
+      totalDuration: frames.reduce((total, frame) => total + frame.duration, 0),
+      playback: "loop",
+    };
   }
+}
+
+function normalizeAnimationFrames(
+  frames: TileFrameData[],
+  patternType: PatternType = "Stamp",
+): TileAnimationFrame[] {
+  if (frames.length === 0) {
+    return [];
+  }
+
+  if (frames.every(isTileSourceData)) {
+    return [
+      {
+        duration: DEFAULT_TILE_FRAME_DURATION,
+        layers: [legacySourcesToLayer(frames, patternType)],
+      },
+    ];
+  }
+
+  return frames.map((frame) => {
+    if (isTileSourceData(frame)) {
+      return {
+        duration: DEFAULT_TILE_FRAME_DURATION,
+        layers: [{ solo: sourceDataToRect(frame) }],
+      };
+    }
+
+    return {
+      duration: normalizeFrameDuration(frame.delayAfter),
+      layers: frame.layers ?? [],
+    };
+  });
+}
+
+function legacySourcesToLayer(
+  sources: TileSourceData[],
+  patternType: PatternType,
+): TileFrameLayerData {
+  const rects = sources.map(sourceDataToRect);
+
+  switch (patternType) {
+    case "NineSlice":
+      return mapSources(rects, [
+        "tl",
+        "tm",
+        "tr",
+        "l",
+        "m",
+        "r",
+        "bl",
+        "bm",
+        "br",
+      ]);
+    case "VerticalThree":
+      return mapSources(rects, ["tl", "l", "bl"]);
+    case "HorizontalThree":
+      return mapSources(rects, ["tl", "tm", "tr"]);
+    case "Adaptive":
+      return rects.length === 1
+        ? { solo: rects[0] }
+        : mapSources(rects, [
+            "tl",
+            "tm",
+            "tr",
+            "l",
+            "m",
+            "r",
+            "bl",
+            "bm",
+            "br",
+          ]);
+    case "Stamp":
+      return { solo: rects[0] };
+  }
+}
+
+function mapSources(
+  sources: SourceRect[],
+  keys: (keyof TileFrameLayerData)[],
+): TileFrameLayerData {
+  const layer: TileFrameLayerData = {};
+  keys.forEach((key, index) => {
+    const source = sources[index];
+    if (source) {
+      layer[key] = source;
+    }
+  });
+  return layer;
+}
+
+function sourceDataToRect({ x, y, w, h }: TileSourceData): SourceRect {
+  return [x, y, w, h];
+}
+
+function isTileSourceData(frame: TileFrameData): frame is TileSourceData {
+  return "x" in frame && "y" in frame && "w" in frame && "h" in frame;
+}
+
+function normalizeFrameDuration(duration: number | undefined): number {
+  if (duration === undefined || !Number.isFinite(duration) || duration <= 0) {
+    return DEFAULT_TILE_FRAME_DURATION;
+  }
+
+  return duration;
 }
