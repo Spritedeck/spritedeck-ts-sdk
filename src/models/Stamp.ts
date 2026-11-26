@@ -1,4 +1,4 @@
-import type { RenderData, RenderRect } from "./Rectangle";
+import type { RenderImageData, RenderRect } from "./Rectangle";
 import type { TileSet } from "./TileSet";
 
 export interface StampPositionData {
@@ -29,7 +29,7 @@ export class Stamp {
     this.positions = data.positions ?? [];
   }
 
-  getRenderData(originX = 0, originY = 0): RenderData[] {
+  getRenderData(originX = 0, originY = 0): RenderImageData[] {
     const image = this.tileSet?.image;
     const [sourceX, sourceY, sourceWidth, sourceHeight] = this.source;
 
@@ -37,7 +37,7 @@ export class Stamp {
       return [];
     }
 
-    const groups = new Map<string, RenderData>();
+    const groups = new Map<string, RenderImageData>();
 
     for (const position of this.positions) {
       const endX = position.x + this.width;
