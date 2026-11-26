@@ -5,7 +5,7 @@ import {
   type HydrationContext,
 } from "./DocumentChild";
 import { Stamp, type StampData } from "./Stamp";
-import type { RenderData } from "./Rectangle";
+import type { RenderImageData } from "./Rectangle";
 
 export interface RoomData {
   id: string;
@@ -48,7 +48,7 @@ export class Room {
       .map((child) => createDocumentChild(child, context));
   }
 
-  getRenderData(): RenderData[] {
+  getRenderData(): RenderImageData[] {
     return this.stamps.flatMap((stamp) =>
       stamp.getRenderData(this.x ?? 0, this.y ?? 0),
     );

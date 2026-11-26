@@ -1,6 +1,7 @@
 import type { HydrationContext } from "./DocumentChild";
 import type { ObjectType, ObjectTypeVariant } from "./ObjectType";
 import { Rectangle, type RenderData, type RenderFrame } from "./Rectangle";
+import { DEFAULT_TILE_FRAME_DURATION, type Tile } from "./Tile";
 
 export interface SpritedeckEvent {
   requirements: SpritedeckEventTrigger[];
@@ -70,15 +71,37 @@ export class ObjectPlacement {
   }
 
   getRenderFrames(): RenderFrame[] {
-    return this.createRenderRectangle()?.getRenderFrames() ?? [];
-  }
-
-  private createRenderRectangle(): Rectangle | undefined {
     const tile = this.variant?.tile;
-    if (!tile) {
-      return undefined;
+    if (tile) {
+      return this.createRenderRectangle(tile).getRenderFrames();
     }
 
+    const objectType = this.objectType;
+    if (!objectType || this.variant?.tileId) {
+      return [];
+    }
+
+    return [
+      {
+        duration: DEFAULT_TILE_FRAME_DURATION,
+        renderData: [
+          {
+            color: objectType.emptyTileBackgroundColor,
+            dests: [
+              [
+                this.x,
+                this.y,
+                this.width ?? objectType.width,
+                this.height ?? objectType.height,
+              ],
+            ],
+          },
+        ],
+      },
+    ];
+  }
+
+  private createRenderRectangle(tile: Tile): Rectangle {
     return new Rectangle(
       {
         id: this.id,

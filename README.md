@@ -43,7 +43,12 @@ const initSpritedeckDrawing = async () => {
   for (const item of spritedeckDocument.getRenderPlan()) {
     for (const group of item.renderData) {
       for (const dest of group.dests) {
-        context.drawImage(group.image, ...group.source, ...dest);
+        if ("color" in group) {
+          context.fillStyle = group.color;
+          context.fillRect(...dest);
+        } else {
+          context.drawImage(group.image, ...group.source, ...dest);
+        }
       }
     }
   }
@@ -109,7 +114,12 @@ await document.loadAssets();
 for (const item of document.getRenderPlan()) {
   for (const group of item.renderData) {
     for (const destination of group.dests) {
-      context.drawImage(group.image, ...group.source, ...destination);
+      if ("color" in group) {
+        context.fillStyle = group.color;
+        context.fillRect(...destination);
+      } else {
+        context.drawImage(group.image, ...group.source, ...destination);
+      }
     }
   }
 
@@ -139,6 +149,10 @@ Rectangle stamps render after the Rectangle's base tile. Stamp positions are
 relative to their owning Rectangle or Room and are converted to document-space
 destinations by the SDK.
 
+The SDK exposes `Rectangle.background` only for rectangles without an assigned
+tile. Clients that draw tileless rectangle backgrounds can read that property
+from the render-plan entity.
+
 ### Rendering tile animations
 
 Layer render-plan items include every animation frame already laid out for the
@@ -163,7 +177,12 @@ function draw(timeMs: number) {
 
     for (const group of renderData) {
       for (const destination of group.dests) {
-        context.drawImage(group.image, ...group.source, ...destination);
+        if ("color" in group) {
+          context.fillStyle = group.color;
+          context.fillRect(...destination);
+        } else {
+          context.drawImage(group.image, ...group.source, ...destination);
+        }
       }
     }
   }
@@ -459,6 +478,7 @@ interface RectangleData {
   w: number;
   h: number;
   tile?: string | null;
+  background?: string;
   customProperties?: Record<string, unknown>;
 }
 
@@ -470,10 +490,11 @@ class Rectangle {
   readonly width: number;
   readonly height: number;
   readonly tile?: Tile;
+  readonly background?: string;
   readonly customProperties: Record<string, unknown>;
 
-  getRenderData(): RenderData[];
-  getRenderFrames(): RenderFrame[];
+  getRenderData(): RenderImageData[];
+  getRenderFrames(): RenderFrame<RenderImageData>[];
 }
 
 interface ObjectPlacementData {
@@ -566,6 +587,7 @@ class ObjectType {
 class ObjectTypeVariant {
   readonly id: string;
   readonly name: string;
+  readonly tileId: string | null;
   readonly tile?: Tile;
   readonly tileOriginX: number;
   readonly tileOriginY: number;
@@ -574,9 +596,9 @@ class ObjectTypeVariant {
 }
 ```
 
-When a variant has no tile, `getRenderData()` returns an empty array. Renderers
-can use `placement.objectType?.emptyTileBackgroundColor` for the same fallback
-color shown by Spritedeck.
+When an object has no tile assigned, its render data contains a solid fill
+using the Object Type's `emptyTileBackgroundColor` and the placement's bounds.
+Objects with an assigned tile use tile rendering.
 
 ### Object Type Components
 
@@ -684,15 +706,22 @@ class TileSet {
   loadImage(): Promise<HTMLImageElement>;
 }
 
-interface RenderData {
+interface RenderImageData {
   image: HTMLImageElement;
   imageUrl: string;
   source: SourceRect;
   dests: RenderRect[];
 }
 
-interface RenderFrame {
-  renderData: RenderData[];
+interface RenderFillData {
+  color: string;
+  dests: RenderRect[];
+}
+
+type RenderData = RenderImageData | RenderFillData;
+
+interface RenderFrame<T extends RenderData = RenderData> {
+  renderData: T[];
   duration: number;
 }
 

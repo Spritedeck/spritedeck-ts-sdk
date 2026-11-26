@@ -786,6 +786,27 @@ describe("buildDocument", () => {
     expect(rectangle.getRenderData()).toEqual([]);
   });
 
+  test.each([
+    { tile: "grass", expectedBackground: undefined },
+    { tile: null, expectedBackground: "#ffffff" },
+  ])("exposes a Rectangle background only without an assigned tile ($tile)", ({
+    tile,
+    expectedBackground,
+  }) => {
+    const document = buildDocument({
+      documentJson: {
+        ...documentExport,
+        children: [
+          { ...documentExport.children[0], tile, background: "#ffffff" },
+        ],
+      },
+      assets: { terrain: "/terrain.png" },
+    });
+
+    const rectangle = document.getRenderPlan()[0].entity as Rectangle;
+    expect(rectangle.background).toBe(expectedBackground);
+  });
+
   test("rejects broken Object Type variant tile references", () => {
     expect(() =>
       buildDocument({
@@ -905,6 +926,54 @@ describe("Object Types", () => {
         },
       ],
     });
+  });
+
+  test("emits a solid fill only when an Object has no tile assigned", () => {
+    const document = new SpritedeckDocument({
+      name: "Object fill document",
+      objectTypes: {
+        battle: {
+          name: "Battle Space",
+          width: 16,
+          height: 16,
+          emptyTileBackgroundColor: "rgba(255, 0, 0, 1)",
+          variants: {
+            default: { name: "Default", tile: null },
+            missingTile: { name: "Missing tile", tile: "missing-tile" },
+          },
+        },
+      },
+      children: [
+        {
+          id: "battle",
+          type: "Object",
+          objectType: "battle",
+          variant: "default",
+          x: 192,
+          y: 96,
+          w: 24,
+        },
+        {
+          id: "missing-tile",
+          type: "Object",
+          objectType: "battle",
+          variant: "missingTile",
+          x: 0,
+          y: 0,
+        },
+      ],
+    });
+    const [missingTile, battle] = document.children as ObjectPlacement[];
+    const renderData = [
+      { color: "rgba(255, 0, 0, 1)", dests: [[192, 96, 24, 16]] },
+    ];
+    const frames = [{ duration: DEFAULT_TILE_FRAME_DURATION, renderData }];
+
+    expect(battle.getRenderData()).toEqual(renderData);
+    expect(document.getRenderPlan()).toContainEqual(
+      expect.objectContaining({ entity: battle, renderData, frames }),
+    );
+    expect(missingTile.getRenderFrames()).toEqual([]);
   });
 
   test("keeps unresolved legacy Object references usable", () => {

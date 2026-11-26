@@ -10,15 +10,22 @@ import { Stamp, type StampData } from "./Stamp";
 
 export type RenderRect = [x: number, y: number, width: number, height: number];
 
-export interface RenderData {
+export interface RenderImageData {
   image: HTMLImageElement;
   imageUrl: string;
   source: SourceRect;
   dests: RenderRect[];
 }
 
-export interface RenderFrame {
-  renderData: RenderData[];
+export interface RenderFillData {
+  color: string;
+  dests: RenderRect[];
+}
+
+export type RenderData = RenderImageData | RenderFillData;
+
+export interface RenderFrame<T extends RenderData = RenderData> {
+  renderData: T[];
   duration: number;
 }
 
@@ -64,18 +71,18 @@ export class Rectangle {
     this.height = data.h;
     this.tile = data.tile ? context.tiles[data.tile] : undefined;
     this.layerId = data.layerId;
-    this.background = data.background;
+    this.background = data.tile ? undefined : data.background;
     this.customProperties = data.customProperties ?? {};
     this.stamps = (data.stamps ?? []).map(
       (stamp) => new Stamp(stamp, context.tileSets ?? {}),
     );
   }
 
-  getRenderData(): RenderData[] {
+  getRenderData(): RenderImageData[] {
     return this.getRenderFrames()[0]?.renderData ?? [];
   }
 
-  getRenderFrames(): RenderFrame[] {
+  getRenderFrames(): RenderFrame<RenderImageData>[] {
     const stampRenderData = this.getStampRenderData();
     const animationFrames = this.tile?.animation.frames ?? [];
 
@@ -101,7 +108,7 @@ export class Rectangle {
     }));
   }
 
-  getStampRenderData(): RenderData[] {
+  getStampRenderData(): RenderImageData[] {
     return this.stamps.flatMap((stamp) => stamp.getRenderData(this.x, this.y));
   }
 
@@ -469,8 +476,8 @@ function sourceRectToData([x, y, w, h]: SourceRect): TileSourceData {
   return { x, y, w, h };
 }
 
-function groupRenderData(renderData: RenderInstruction[]): RenderData[] {
-  const groupedRenderData: RenderData[] = [];
+function groupRenderData(renderData: RenderInstruction[]): RenderImageData[] {
+  const groupedRenderData: RenderImageData[] = [];
   const groupIndexes = new Map<HTMLImageElement, Map<string, number>>();
 
   for (const item of renderData) {

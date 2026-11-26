@@ -58,6 +58,7 @@ export class ObjectTypeComponent {
 export class ObjectTypeVariant {
   readonly id: string;
   readonly name: string;
+  readonly tileId: string | null;
   readonly tile?: Tile;
   readonly tileOriginX: number;
   readonly tileOriginY: number;
@@ -71,7 +72,8 @@ export class ObjectTypeVariant {
   ) {
     this.id = id;
     this.name = data.name;
-    this.tile = data.tile ? tiles[data.tile] : undefined;
+    this.tileId = data.tile ?? null;
+    this.tile = this.tileId ? tiles[this.tileId] : undefined;
     this.tileOriginX = data.tileOriginX ?? 0;
     this.tileOriginY = data.tileOriginY ?? 0;
     this.canResizeX = data.canResizeX ?? false;
