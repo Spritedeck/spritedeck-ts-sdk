@@ -42,7 +42,6 @@ export function receiveLivePreviewDocument({
 
   const previewWindow = window;
   const parentWindow = previewWindow.parent;
-  const referrerOrigin = getOrigin(previewWindow.document.referrer);
   const trustedOrigins = new Set(
     (allowedOrigins ?? DEFAULT_LIVE_PREVIEW_ORIGINS)
       .map(getOrigin)
@@ -68,10 +67,9 @@ export function receiveLivePreviewDocument({
     };
 
     previewWindow.addEventListener("message", handleMessage);
-    parentWindow.postMessage(
-      { type: PREVIEW_READY_MESSAGE_TYPE },
-      referrerOrigin ?? "*",
-    );
+    // An iframe navigation can leave the referrer pointing at the game.
+    // Readiness carries no document data, and the reply is checked above.
+    parentWindow.postMessage({ type: PREVIEW_READY_MESSAGE_TYPE }, "*");
   });
 }
 
