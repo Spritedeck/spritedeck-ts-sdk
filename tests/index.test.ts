@@ -396,7 +396,7 @@ describe("createClient", () => {
 
     expect(previewWindow.parent.postMessage).toHaveBeenCalledWith(
       { type: "Spritedeck_PreviewReady" },
-      "https://spritedeck.com",
+      "*",
     );
 
     previewWindow.dispatchMessage({
@@ -424,6 +424,31 @@ describe("createClient", () => {
       originalSource: "https://images.spritedeck.com/terrain.png",
     });
     expect(previewWindow.listenerCount()).toBe(0);
+  });
+
+  test("loads iframe live-preview content when the referrer is the game's origin", async () => {
+    const previewWindow = createPreviewWindow({
+      search: "?sd_sdk_livepreview=true",
+      referrer: "http://localhost:5173/game",
+    });
+    vi.stubGlobal("window", previewWindow.window);
+
+    const documentPromise = createClient().fetchDocument();
+
+    expect(previewWindow.parent.postMessage).toHaveBeenCalledExactlyOnceWith(
+      { type: "Spritedeck_PreviewReady" },
+      "*",
+    );
+
+    previewWindow.dispatchMessage({
+      origin: "http://localhost:3000",
+      source: previewWindow.parent,
+      data: { name: "Local preview" },
+    });
+
+    await expect(documentPromise).resolves.toMatchObject({
+      name: "Local preview",
+    });
   });
 
   test("exposes the selected live-preview Room", async () => {
@@ -563,7 +588,7 @@ describe("createClient", () => {
 
     expect(previewWindow.parent.postMessage).toHaveBeenCalledWith(
       { type: "Spritedeck_PreviewReady" },
-      "spritedeck://app",
+      "*",
     );
 
     previewWindow.dispatchMessage({
