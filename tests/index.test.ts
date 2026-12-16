@@ -5,6 +5,7 @@ import {
   createClient,
   DEFAULT_TILE_FRAME_DURATION,
   DocumentPreview,
+  getAdaptiveTileSlot,
   getFrameIndexAt,
   ObjectPlacement,
   ObjectType,
@@ -23,6 +24,7 @@ import {
 type TestSourceRect = [number, number, number, number];
 
 interface TestLayer {
+  [key: string]: TestSourceRect | undefined;
   tl?: TestSourceRect;
   tm?: TestSourceRect;
   tr?: TestSourceRect;
@@ -814,23 +816,23 @@ describe("buildDocument", () => {
   test.each([
     { tile: "grass", expectedBackground: undefined },
     { tile: null, expectedBackground: "#ffffff" },
-  ])("exposes a Rectangle background only without an assigned tile ($tile)", ({
-    tile,
-    expectedBackground,
-  }) => {
-    const document = buildDocument({
-      documentJson: {
-        ...documentExport,
-        children: [
-          { ...documentExport.children[0], tile, background: "#ffffff" },
-        ],
-      },
-      assets: { terrain: "/terrain.png" },
-    });
+  ])(
+    "exposes a Rectangle background only without an assigned tile ($tile)",
+    ({ tile, expectedBackground }) => {
+      const document = buildDocument({
+        documentJson: {
+          ...documentExport,
+          children: [
+            { ...documentExport.children[0], tile, background: "#ffffff" },
+          ],
+        },
+        assets: { terrain: "/terrain.png" },
+      });
 
-    const rectangle = document.getRenderPlan()[0].entity as Rectangle;
-    expect(rectangle.background).toBe(expectedBackground);
-  });
+      const rectangle = document.getRenderPlan()[0].entity as Rectangle;
+      expect(rectangle.background).toBe(expectedBackground);
+    },
+  );
 
   test("rejects broken Object Type variant tile references", () => {
     expect(() =>
@@ -1759,6 +1761,183 @@ describe("getFrameIndexAt", () => {
   });
 });
 
+describe("connected Rectangle 47-slot autotiling", () => {
+  test("maps all 256 masks to exactly the 47 Spritedeck slots", () => {
+    const resolvedSlots = new Set(
+      Array.from({ length: 256 }, (_, mask) => getAdaptiveTileSlot(mask)),
+    );
+
+    expect([...resolvedSlots].sort()).toEqual(
+      [
+        "bl",
+        "bl_ne",
+        "bm",
+        "bm_ne",
+        "bm_nw",
+        "bm_nw_ne",
+        "br",
+        "br_nw",
+        "h3l",
+        "h3m",
+        "h3r",
+        "l",
+        "l_ne",
+        "l_ne_se",
+        "l_se",
+        "m",
+        "m_ne",
+        "m_ne_se",
+        "m_ne_se_sw",
+        "m_ne_sw",
+        "m_nw",
+        "m_nw_ne",
+        "m_nw_ne_se",
+        "m_nw_ne_se_sw",
+        "m_nw_ne_sw",
+        "m_nw_se",
+        "m_nw_se_sw",
+        "m_nw_sw",
+        "m_se",
+        "m_se_sw",
+        "m_sw",
+        "r",
+        "r_nw",
+        "r_nw_sw",
+        "r_sw",
+        "solo",
+        "tl",
+        "tl_se",
+        "tm",
+        "tm_se",
+        "tm_se_sw",
+        "tm_sw",
+        "tr",
+        "tr_sw",
+        "v3b",
+        "v3m",
+        "v3t",
+      ].sort(),
+    );
+    expect(getAdaptiveTileSlot(255)).toBe("m");
+    expect(getAdaptiveTileSlot(253)).toBe("m_ne");
+    expect(getAdaptiveTileSlot(84)).toBe("tm_se_sw");
+    expect(getAdaptiveTileSlot(85)).toBe("m_nw_ne_se_sw");
+  });
+
+  test("joins an L shape and returns to per-Rectangle rendering when separated", () => {
+    const layer = create47SlotLayer();
+    const document = createConnectedAutotileDocument(layer, [
+      connectedRectangleData("top", 0, 0, 32, 16),
+      connectedRectangleData("bottom", 0, 16, 16, 16),
+    ]);
+
+    expect(renderSourcesFor(document, "top")).toEqual([layer.tl_se, layer.h3r]);
+    expect(renderSourcesFor(document, "bottom")).toEqual([layer.v3b]);
+
+    const separated = createConnectedAutotileDocument(layer, [
+      connectedRectangleData("top", 0, 0, 32, 16),
+      connectedRectangleData("bottom", 0, 32, 16, 16),
+    ]);
+    expect(renderSourcesFor(separated, "top")).toEqual([layer.h3l, layer.h3r]);
+    expect(renderSourcesFor(separated, "bottom")).toEqual([layer.solo]);
+  });
+
+  test("does not connect corner-only or differently aligned Rectangles", () => {
+    const layer = create47SlotLayer();
+    const cornerOnly = createConnectedAutotileDocument(layer, [
+      connectedRectangleData("a", 0, 0, 16, 16),
+      connectedRectangleData("b", 16, 16, 16, 16),
+    ]);
+    const misaligned = createConnectedAutotileDocument(layer, [
+      connectedRectangleData("a", 0, 0, 16, 16),
+      connectedRectangleData("b", 16, 8, 16, 16),
+    ]);
+
+    expect(renderSourcesFor(cornerOnly, "a")).toEqual([layer.solo]);
+    expect(renderSourcesFor(cornerOnly, "b")).toEqual([layer.solo]);
+    expect(renderSourcesFor(misaligned, "a")).toEqual([layer.solo]);
+    expect(renderSourcesFor(misaligned, "b")).toEqual([layer.solo]);
+  });
+
+  test("paints an overlapped cell once on the frontmost Rectangle", () => {
+    const layer = create47SlotLayer();
+    const document = createConnectedAutotileDocument(layer, [
+      connectedRectangleData("front", 0, 0, 16, 16),
+      connectedRectangleData("back", 0, 0, 16, 16),
+    ]);
+
+    expect(renderSourcesFor(document, "back")).toEqual([]);
+    expect(renderSourcesFor(document, "front")).toEqual([layer.solo]);
+    expect(
+      document
+        .getRenderPlan()
+        .filter((item) => item.phase === "layer")
+        .flatMap((item) => item.renderData)
+        .flatMap((item) => ("dests" in item ? item.dests : [])),
+    ).toHaveLength(1);
+  });
+
+  test("falls back from a missing exact slot to its base slot", () => {
+    const layer = create47SlotLayer();
+    delete layer.tl_se;
+    const document = createConnectedAutotileDocument(layer, [
+      connectedRectangleData("top", 0, 0, 32, 16),
+      connectedRectangleData("bottom", 0, 16, 16, 16),
+    ]);
+
+    expect(renderSourcesFor(document, "top")).toEqual([layer.tl, layer.h3r]);
+    expect(renderSourcesFor(document, "bottom")).toEqual([layer.v3b]);
+  });
+
+  test("falls back the whole group when an exact and base slot are missing", () => {
+    const layer = create47SlotLayer();
+    delete layer.tl_se;
+    delete layer.tl;
+    const document = createConnectedAutotileDocument(layer, [
+      connectedRectangleData("top", 0, 0, 32, 16),
+      connectedRectangleData("bottom", 0, 16, 16, 16),
+    ]);
+
+    expect(renderSourcesFor(document, "top")).toEqual([layer.h3l, layer.h3r]);
+    expect(renderSourcesFor(document, "bottom")).toEqual([layer.solo]);
+  });
+
+  test("keeps older exports without the opt-in flag on the existing renderer", () => {
+    const layer = create47SlotLayer();
+    const document = createConnectedAutotileDocument(layer, [
+      {
+        ...connectedRectangleData("top", 0, 0, 32, 16),
+        autoTileWithNeighbors: undefined,
+      },
+      {
+        ...connectedRectangleData("bottom", 0, 16, 16, 16),
+        autoTileWithNeighbors: undefined,
+      },
+    ]);
+
+    expect((document.children[0] as Rectangle).autoTileWithNeighbors).toBe(
+      false,
+    );
+    expect(renderSourcesFor(document, "top")).toEqual([layer.h3l, layer.h3r]);
+    expect(renderSourcesFor(document, "bottom")).toEqual([layer.solo]);
+  });
+
+  test("resolves document-root and Room groups separately", () => {
+    const layer = create47SlotLayer();
+    const document = createConnectedAutotileDocument(layer, [
+      connectedRectangleData("root", 0, 0, 16, 16),
+      {
+        id: "room",
+        type: "Room",
+        children: [connectedRectangleData("room-child", 16, 0, 16, 16)],
+      },
+    ]);
+
+    expect(renderSourcesFor(document, "root")).toEqual([layer.solo]);
+    expect(renderSourcesFor(document, "room-child")).toEqual([layer.solo]);
+  });
+});
+
 describe("SpritedeckDocument child order", () => {
   test("hydrates document and Room children in back-to-front draw order without mutating input", () => {
     const children = [
@@ -2108,6 +2287,79 @@ function createAdaptiveLayer(): TestLayer {
     v3b: [128, 32, 16, 16],
     solo: [80, 16, 16, 16],
   };
+}
+
+function create47SlotLayer(): TestLayer {
+  const slots = [
+    ...new Set(
+      Array.from({ length: 256 }, (_, mask) => getAdaptiveTileSlot(mask)),
+    ),
+  ].sort();
+
+  return Object.fromEntries(
+    slots.map((slot, index) => [slot, [index * 16, 0, 16, 16]]),
+  ) as TestLayer;
+}
+
+function connectedRectangleData(
+  id: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  return {
+    id,
+    type: "Rectangle" as const,
+    x,
+    y,
+    w,
+    h,
+    tile: "terrain",
+    autoTileWithNeighbors: true,
+  };
+}
+
+function createConnectedAutotileDocument(
+  layer: TestLayer,
+  children: NonNullable<
+    ConstructorParameters<typeof SpritedeckDocument>[0]["children"]
+  >,
+): SpritedeckDocument {
+  const document = new SpritedeckDocument({
+    name: "Connected autotiling",
+    tileSets: { terrain: "/terrain.png" },
+    tiles: {
+      terrain: {
+        tileSet: "terrain",
+        patternType: "Adaptive",
+        frames: [{ delayAfter: 200, layers: [layer] }],
+      },
+    },
+    children,
+  });
+  document.tileSets.terrain!.image = testTileSetImage;
+  return document;
+}
+
+function renderSourcesFor(
+  document: SpritedeckDocument,
+  entityId: string,
+): TestSourceRect[] {
+  const item = document
+    .getRenderPlan()
+    .find(
+      (candidate) =>
+        candidate.phase === "layer" && candidate.entity.id === entityId,
+    );
+
+  if (!item || item.phase !== "layer") {
+    throw new Error(`Missing layer render-plan item for ${entityId}.`);
+  }
+
+  return item.renderData.flatMap((renderData) =>
+    "source" in renderData ? [renderData.source] : [],
+  );
 }
 
 class FakeImage {

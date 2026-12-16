@@ -324,6 +324,15 @@ function validateChildren(
         );
       }
     }
+    if (
+      child.type === "Rectangle" &&
+      child.autoTileWithNeighbors !== undefined &&
+      typeof child.autoTileWithNeighbors !== "boolean"
+    ) {
+      throw new SpritedeckExportError(
+        `rectangle "${child.id}" autoTileWithNeighbors must be a boolean.`,
+      );
+    }
     if (child.type === "Object" && objectTypes !== undefined) {
       const objectType = objectTypes[child.objectType];
       if (!objectType) {

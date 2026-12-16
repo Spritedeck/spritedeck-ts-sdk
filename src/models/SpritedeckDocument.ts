@@ -9,6 +9,7 @@ import { DocumentLayer, type DocumentLayerData } from "./DocumentLayer";
 import { ObjectPlacement } from "./ObjectPlacement";
 import { ObjectType, type ObjectTypeData } from "./ObjectType";
 import { Rectangle, type RenderData, type RenderFrame } from "./Rectangle";
+import { getConnectedRectangleRenderFrames } from "./RectangleAutotiling";
 import { Room } from "./Room";
 import {
   ComponentDefinition,
@@ -223,17 +224,26 @@ export class SpritedeckDocument {
     parent: SpritedeckDocument | Room,
     layer: DocumentLayer,
   ): void {
-    for (const child of children) {
-      if (child instanceof Room || this.getLayer(child.layerId) !== layer) {
-        continue;
-      }
+    const layerChildren = children.filter(
+      (child): child is Exclude<DocumentChild, Room> =>
+        !(child instanceof Room) && this.getLayer(child.layerId) === layer,
+    );
+    const connectedFrames = getConnectedRectangleRenderFrames(
+      layerChildren.filter(
+        (child): child is Rectangle => child instanceof Rectangle,
+      ),
+    );
 
+    for (const child of layerChildren) {
       plan.push({
         phase: "layer",
         layer,
         entity: child,
         parent,
-        ...getChildRenderPlanData(child),
+        ...getChildRenderPlanData(
+          child,
+          child instanceof Rectangle ? connectedFrames.get(child) : undefined,
+        ),
       });
     }
   }
@@ -247,7 +257,10 @@ export class SpritedeckDocument {
   }
 }
 
-function getChildRenderPlanData(child: Exclude<DocumentChild, Room>): {
+function getChildRenderPlanData(
+  child: Exclude<DocumentChild, Room>,
+  overrideFrames?: RenderFrame[],
+): {
   renderData: RenderData[];
   frames: RenderFrame[];
 } {
@@ -255,7 +268,7 @@ function getChildRenderPlanData(child: Exclude<DocumentChild, Room>): {
     return { renderData: [], frames: [] };
   }
 
-  const frames = child.getRenderFrames();
+  const frames = overrideFrames ?? child.getRenderFrames();
   return {
     frames,
     renderData: frames[0]?.renderData ?? [],

@@ -45,6 +45,7 @@ export interface RectangleData {
   h: number;
   tile?: string | null;
   layerId?: string;
+  autoTileWithNeighbors?: boolean;
   background?: string;
   customProperties?: Record<string, unknown>;
   stamps?: StampData[];
@@ -59,6 +60,7 @@ export class Rectangle {
   readonly height: number;
   readonly tile?: Tile;
   readonly layerId?: string;
+  readonly autoTileWithNeighbors: boolean;
   readonly background?: string;
   readonly customProperties: Record<string, unknown>;
   readonly stamps: Stamp[];
@@ -71,6 +73,7 @@ export class Rectangle {
     this.height = data.h;
     this.tile = data.tile ? context.tiles[data.tile] : undefined;
     this.layerId = data.layerId;
+    this.autoTileWithNeighbors = data.autoTileWithNeighbors ?? false;
     this.background = data.tile ? undefined : data.background;
     this.customProperties = data.customProperties ?? {};
     this.stamps = (data.stamps ?? []).map(
@@ -463,7 +466,7 @@ function hasOnlySoloSource(layer: TileFrameLayerData): boolean {
 function getFirstLayerSource(
   layer: TileFrameLayerData,
 ): TileSourceData | undefined {
-  const source = Object.values(layer)[0];
+  const source = (Object.values(layer) as (SourceRect | undefined)[])[0];
 
   if (!source) {
     return undefined;
