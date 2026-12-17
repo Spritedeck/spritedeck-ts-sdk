@@ -9,6 +9,55 @@ export type PatternType =
 
 export type SourceRect = [x: number, y: number, width: number, height: number];
 
+export type AdaptiveTileSlot =
+  | "solo"
+  | "v3b"
+  | "h3l"
+  | "bl"
+  | "v3t"
+  | "v3m"
+  | "tl"
+  | "l"
+  | "h3r"
+  | "br"
+  | "h3m"
+  | "bm"
+  | "tr"
+  | "r"
+  | "tm"
+  | "m"
+  | "tl_se"
+  | "tr_sw"
+  | "br_nw"
+  | "bl_ne"
+  | "tm_se"
+  | "tm_sw"
+  | "tm_se_sw"
+  | "r_nw"
+  | "r_sw"
+  | "r_nw_sw"
+  | "bm_nw"
+  | "bm_ne"
+  | "bm_nw_ne"
+  | "l_ne"
+  | "l_se"
+  | "l_ne_se"
+  | "m_nw"
+  | "m_ne"
+  | "m_se"
+  | "m_sw"
+  | "m_nw_ne"
+  | "m_nw_se"
+  | "m_nw_sw"
+  | "m_ne_se"
+  | "m_ne_sw"
+  | "m_se_sw"
+  | "m_nw_ne_se"
+  | "m_nw_ne_sw"
+  | "m_nw_se_sw"
+  | "m_ne_se_sw"
+  | "m_nw_ne_se_sw";
+
 export interface TileSourceData {
   x: number;
   y: number;
@@ -16,24 +65,9 @@ export interface TileSourceData {
   h: number;
 }
 
-export interface TileFrameLayerData {
-  tl?: SourceRect;
-  tm?: SourceRect;
-  tr?: SourceRect;
-  l?: SourceRect;
-  m?: SourceRect;
-  r?: SourceRect;
-  bl?: SourceRect;
-  bm?: SourceRect;
-  br?: SourceRect;
-  h3l?: SourceRect;
-  h3m?: SourceRect;
-  h3r?: SourceRect;
-  v3t?: SourceRect;
-  v3m?: SourceRect;
-  v3b?: SourceRect;
-  solo?: SourceRect;
-}
+type AdaptiveTileSources = Partial<Record<AdaptiveTileSlot, SourceRect>>;
+
+export interface TileFrameLayerData extends AdaptiveTileSources {}
 
 export interface TileAnimationFrameData {
   delayAfter?: number;
