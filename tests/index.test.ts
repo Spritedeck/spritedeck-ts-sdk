@@ -78,7 +78,7 @@ describe("createClient", () => {
     const fetchMock = vi.fn(async () => jsonResponse(preview));
     const client = createClient({
       projectId: "colorful-coffee-x9rh5e",
-      publicToken: "pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18",
+      publicToken: "pubtoken_example-token-id-here",
       fetch: fetchMock,
     });
 
@@ -90,7 +90,7 @@ describe("createClient", () => {
     expect(result).toBeInstanceOf(SpritedeckDocument);
     expect(result).toMatchObject(preview);
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_6c01986d35d942c5f7afe1a4c890e199d2ad6589a874ab18",
+      "https://preview-api.spritedeck.com/document-preview/colorful-coffee-x9rh5e/doc_ewj4vuye4sbegwb?publicToken=pubtoken_example-token-id-here",
     );
   });
 

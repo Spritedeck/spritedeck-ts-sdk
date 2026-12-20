@@ -190,24 +190,34 @@ function getNineSliceInstructions(
   image: HTMLImageElement,
   imageUrl: string,
 ): RenderInstruction[] {
-  const tl = getLayerSource(layer, "tl");
-  const tm = getLayerSource(layer, "tm");
-  const tr = getLayerSource(layer, "tr");
-  const l = getLayerSource(layer, "l");
-  const m = getLayerSource(layer, "m");
-  const r = getLayerSource(layer, "r");
-  const bl = getLayerSource(layer, "bl");
-  const bm = getLayerSource(layer, "bm");
-  const br = getLayerSource(layer, "br");
+  const topLeft = getLayerSource(layer, "tl");
+  const topMiddle = getLayerSource(layer, "tm");
+  const topRight = getLayerSource(layer, "tr");
+  const middleLeft = getLayerSource(layer, "l");
+  const center = getLayerSource(layer, "m");
+  const middleRight = getLayerSource(layer, "r");
+  const bottomLeft = getLayerSource(layer, "bl");
+  const bottomMiddle = getLayerSource(layer, "bm");
+  const bottomRight = getLayerSource(layer, "br");
 
-  if (!tl || !tm || !tr || !l || !m || !r || !bl || !bm || !br) {
+  if (
+    !topLeft ||
+    !topMiddle ||
+    !topRight ||
+    !middleLeft ||
+    !center ||
+    !middleRight ||
+    !bottomLeft ||
+    !bottomMiddle ||
+    !bottomRight
+  ) {
     return [];
   }
 
-  const leftWidth = tl.w;
-  const rightWidth = tr.w;
-  const topHeight = tl.h;
-  const bottomHeight = bl.h;
+  const leftWidth = topLeft.w;
+  const rightWidth = topRight.w;
+  const topHeight = topLeft.h;
+  const bottomHeight = bottomLeft.h;
   const middleWidth = Math.max(0, rectangle.width - leftWidth - rightWidth);
   const middleHeight = Math.max(0, rectangle.height - topHeight - bottomHeight);
   const rightX = rectangle.x + rectangle.width - rightWidth;
@@ -217,55 +227,55 @@ function getNineSliceInstructions(
 
   return [
     ...tileFrameIntoArea(
-      tl,
+      topLeft,
       [rectangle.x, rectangle.y, leftWidth, topHeight],
       image,
       imageUrl,
     ),
     ...tileFrameIntoArea(
-      tm,
+      topMiddle,
       [middleX, rectangle.y, middleWidth, topHeight],
       image,
       imageUrl,
     ),
     ...tileFrameIntoArea(
-      tr,
+      topRight,
       [rightX, rectangle.y, rightWidth, topHeight],
       image,
       imageUrl,
     ),
     ...tileFrameIntoArea(
-      l,
+      middleLeft,
       [rectangle.x, middleY, leftWidth, middleHeight],
       image,
       imageUrl,
     ),
     ...tileFrameIntoArea(
-      m,
+      center,
       [middleX, middleY, middleWidth, middleHeight],
       image,
       imageUrl,
     ),
     ...tileFrameIntoArea(
-      r,
+      middleRight,
       [rightX, middleY, rightWidth, middleHeight],
       image,
       imageUrl,
     ),
     ...tileFrameIntoArea(
-      bl,
+      bottomLeft,
       [rectangle.x, bottomY, leftWidth, bottomHeight],
       image,
       imageUrl,
     ),
     ...tileFrameIntoArea(
-      bm,
+      bottomMiddle,
       [middleX, bottomY, middleWidth, bottomHeight],
       image,
       imageUrl,
     ),
     ...tileFrameIntoArea(
-      br,
+      bottomRight,
       [rightX, bottomY, rightWidth, bottomHeight],
       image,
       imageUrl,
