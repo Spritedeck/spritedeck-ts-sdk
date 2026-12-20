@@ -347,7 +347,7 @@ const client = createClient({
 });
 
 try {
-  await client.fetchDocumentPreview({ documentId: "doc_ewj4vuye4sbegwb" });
+  await client.fetchDocument({ documentId: "doc_ewj4vuye4sbegwb" });
 } catch (error) {
   if (error instanceof SpritedeckRequestError) {
     console.error(error.status, error.statusText);
