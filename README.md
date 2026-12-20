@@ -749,8 +749,13 @@ The SDK also exports `TileSourceData`, `TileFrameLayerData`,
 ## Development
 
 ```bash
-npm install
-npm run typecheck
-npm run test
-npm run build
+npm ci
+npm run check
 ```
+
+`npm run check` runs typechecking, tests (once), and the build. GitHub Actions
+runs these checks on pushes and pull requests using Node.js 24, and inspects
+the package contents with `npm pack --dry-run`.
+
+Releases are published manually with `npm run release` followed by
+`npm publish`. Publishing automatically runs `npm run check` first.
